@@ -1,0 +1,110 @@
+"""Runtime tests against actual Home Assistant Core, with controlled HTTP responses."""
+import asyncio
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from homeassistant import config_entries
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.components import persistent_notification
+from pytest_homeassistant.common import MockConfigEntry
+from custom_components.lesco_tariff.const import DOMAIN
+
+HTML = """<h1>LESCO electricity tariffs</h1><p>Effective from 2026-02-12</p>
+<table><tr><th>Tariff category</th><th>Peak rate PKR/kWh</th><th>Off-peak rate PKR/kWh</th></tr>
+<tr><td>A-1 Residential TOU</td><td>48.25</td><td>35.50</td></tr></table>"""
+
+@pytest.fixture
+def http():
+    session = MagicMock()
+    response = MagicMock(status=200, content_type="text/html", charset="utf-8")
+    response.content.read = AsyncMock(return_value=HTML.encode())
+    response.content.at_eof.return_value = True
+    cm = session.get.return_value
+    cm.__aenter__ = AsyncMock(return_value=response)
+    cm.__aexit__ = AsyncMock(return_value=False)
+    return session, response, cm
+
+def state(hass, name):
+    result = hass.states.get(name)
+    assert result is not None, name
+    return result.state
+
+async def eventually(hass, predicate):
+    for _ in range(100):
+        await hass.async_block_till_done()
+        if predicate():
+            return
+        await asyncio.sleep(.02)
+    assert predicate()
+
+@pytest.mark.asyncio
+async def test_config_flow_and_manual_setup(hass, enable_custom_integrations):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["type"] == FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {
+        "profile":"a1_tou", "auto_update":False, "override_rates":True,
+        "peak_rate":55.0, "off_peak_rate":40.0, "adjustment":0.0,
+    })
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    entry = result["result"]
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert state(hass, "sensor.lesco_tariff_data_source") == "manual"
+    assert float(state(hass, "sensor.lesco_peak_rate")) == 55.0
+    assert state(hass, "binary_sensor.lesco_using_stored_tariff") == "off"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+@pytest.mark.asyncio
+async def test_live_fallback_recovery_and_reload(hass, enable_custom_integrations, http):
+    session, response, cm = http
+    entry = MockConfigEntry(domain=DOMAIN, title="LESCO", data={"profile":"a1_tou", "auto_update":True})
+    entry.add_to_hass(hass)
+    callbacks = []
+    def capture_interval(hass, action, interval):
+        assert interval.total_seconds() == 21600
+        callbacks.append(action)
+        return lambda: None
+    from homeassistant.helpers import storage
+    with (
+        patch("custom_components.lesco_tariff.async_get_clientsession", return_value=session),
+        patch("custom_components.lesco_tariff.async_track_time_interval", side_effect=capture_interval),
+        patch.object(persistent_notification, "async_create", wraps=persistent_notification.async_create) as notify,
+        patch.object(persistent_notification, "async_dismiss", wraps=persistent_notification.async_dismiss) as dismiss,
+    ):
+        # First start with the source unreachable and no cached data.
+        cm.__aenter__.side_effect = OSError("simulated offline")
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await eventually(hass, lambda: entry.runtime_data.data["source_error"] != "None")
+        assert state(hass, "sensor.lesco_tariff_data_source") == "bundled"
+        assert state(hass, "binary_sensor.lesco_using_stored_tariff") == "on"
+        assert float(state(hass, "sensor.lesco_peak_rate")) == 46.85
+        assert notify.call_count >= 1
+        # Recover using a synthetic, explicitly dated tariff document.
+        cm.__aenter__.side_effect = None
+        await callbacks[-1](datetime.now(timezone.utc))
+        await hass.async_block_till_done()
+        assert state(hass, "sensor.lesco_tariff_data_source") == "live"
+        assert float(state(hass, "sensor.lesco_peak_rate")) == 48.25
+        assert state(hass, "binary_sensor.lesco_using_stored_tariff") == "off"
+        assert dismiss.call_count >= 1
+        # Cache survives unloading and reloading with the source offline.
+        cm.__aenter__.side_effect = OSError("simulated offline again")
+        await callbacks[-1](datetime.now(timezone.utc))
+        await hass.async_block_till_done()
+        assert state(hass, "sensor.lesco_tariff_data_source") == "cached"
+        assert float(state(hass, "sensor.lesco_peak_rate")) == 48.25
+        assert state(hass, "binary_sensor.lesco_using_stored_tariff") == "on"
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await eventually(hass, lambda: entry.runtime_data.data["source_error"] != "None")
+        assert state(hass, "sensor.lesco_tariff_data_source") == "cached"
+        assert float(state(hass, "sensor.lesco_peak_rate")) == 48.25
+        # Unrecognized HTML cannot overwrite the previously saved rate.
+        cm.__aenter__.side_effect = None
+        response.content.read.return_value = b"<html>unrecognized data</html>"
+        await callbacks[-1](datetime.now(timezone.utc))
+        await hass.async_block_till_done()
+        assert state(hass, "sensor.lesco_tariff_data_source") == "cached"
+        assert float(state(hass, "sensor.lesco_peak_rate")) == 48.25
+        assert await hass.config_entries.async_unload(entry.entry_id)

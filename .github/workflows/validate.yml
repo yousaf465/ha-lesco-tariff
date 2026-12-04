@@ -27,3 +27,32 @@ jobs:
           python-version: '3.13'
       - run: python -m unittest discover -s tests -v
       - run: python -m compileall -q custom_components
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install "homeassistant==2026.11.0" "pytest-homeassistant==2026.11.0"
+      - run: python -m pytest runtime_tests -vv --asyncio-mode=auto
+  release:
+    # Publish this specifically requested version only after runtime and code checks.
+    # HACS catalog checks are independent; repository topics require owner action.
+    if: github.repository == 'yousaf465/ha-lesco-tariff' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [hassfest, tests, runtime]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish tested experimental release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python -c 'import json; print(json.load(open("custom_components/lesco_tariff/manifest.json"))["version"])')
+          if [ "$version" != "1.1.0" ]; then exit 0; fi
+          if gh release view "$version" >/dev/null 2>&1; then exit 0; fi
+          (cd custom_components && zip -r ../lesco_tariff.zip lesco_tariff)
+          gh release create "$version" lesco_tariff.zip --target "$GITHUB_SHA" --title "LESCO Electricity Tariff v1.1.0" --prerelease --notes "Automatic six-hour checks, persistent fallback cache and Home Assistant notifications. Core runtime tests use simulated HTTP responses; the actual LESCO HTML format is unverified. Experimental pre-release."
