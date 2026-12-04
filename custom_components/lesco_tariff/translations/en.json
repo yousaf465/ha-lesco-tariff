@@ -25,14 +25,29 @@
     "step": {
       "init": {
         "title": "LESCO tariff settings",
-        "description": "Choose the category on your electricity bill. For non-TOU residential customers choose the billed slab manually. Manual rates are ignored unless override is enabled or a custom profile is selected. Adjustment is added to the current base rate.",
+        "description": "Choose the category on your electricity bill. For non-TOU residential customers choose the billed slab manually. Manual rates are ignored unless override is enabled or a custom profile is selected. Adjustment is added to the current base rate. Optional estimated billing is for A-1 Residential TOU only. Set FCA/QTA from the applicable bill; zero means not entered. Enter sanctioned load and cycle kWh for a monthly estimate. Do not duplicate charges in the legacy adjustment field.",
         "data": {
           "profile": "Tariff category / billing slab",
           "override_rates": "Override published base rates manually",
           "peak_rate": "Manual peak or flat rate (PKR/kWh)",
           "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
           "adjustment": "Additional per-kWh adjustment (PKR)",
-          "auto_update": "Automatically fetch tariffs from official LESCO website"
+          "auto_update": "Automatically fetch tariffs from official LESCO website",
+          "billing_enabled": "Enable residential TOU tax-inclusive estimates",
+          "gst_pct": "GST (%)",
+          "fc_per_kwh": "FC / debt servicing surcharge (PKR/kWh)",
+          "fca_per_kwh": "FCA / FPA (PKR/kWh; signed)",
+          "qta_per_kwh": "QTA (PKR/kWh; signed)",
+          "duty_pct": "Electricity duty (% of base energy charge)",
+          "fixed_per_kw": "Fixed monthly charge (PKR/kW)",
+          "sanctioned_kw": "Sanctioned load (kW; 0 = unknown)",
+          "mdi_kw": "Monthly MDI (kW; enter from meter or bill)",
+          "peak_kwh": "Billing period peak consumption (kWh)",
+          "off_peak_kwh": "Billing period off-peak consumption (kWh)",
+          "fca_kwh": "FCA applicable units (kWh; -1 = same as current period)",
+          "non_atl": "Domestic consumer not on active taxpayers list",
+          "tv_fee": "TV / fixed fee if billed (PKR)",
+          "other_bill_amount": "Other post-tax charges or credits (PKR; signed)"
         }
       }
     },
@@ -89,6 +104,51 @@
       },
       "source_error": {
         "name": "Tariff update error"
+      },
+      "estimated_current_rate": {
+        "name": "Estimated current rate with taxes"
+      },
+      "estimated_peak_rate": {
+        "name": "Estimated peak rate with taxes"
+      },
+      "estimated_off_peak_rate": {
+        "name": "Estimated off-peak rate with taxes"
+      },
+      "estimated_energy_charge": {
+        "name": "Estimated energy charge"
+      },
+      "estimated_fc_charge": {
+        "name": "Estimated FC surcharge"
+      },
+      "estimated_fca_charge": {
+        "name": "Estimated FCA charge"
+      },
+      "estimated_qta_charge": {
+        "name": "Estimated QTA charge"
+      },
+      "estimated_fixed_charge": {
+        "name": "Estimated monthly fixed charge"
+      },
+      "estimated_duty": {
+        "name": "Estimated electricity duty"
+      },
+      "estimated_gst": {
+        "name": "Estimated GST"
+      },
+      "estimated_income_tax": {
+        "name": "Estimated income tax"
+      },
+      "estimated_other_charges": {
+        "name": "Estimated other charges"
+      },
+      "estimated_monthly_bill": {
+        "name": "Estimated monthly bill"
+      },
+      "estimated_average_rate": {
+        "name": "Estimated average cost per unit"
+      },
+      "billable_kw": {
+        "name": "Billable demand"
       }
     },
     "binary_sensor": {

@@ -29,7 +29,7 @@ Seasonal schedule (Asia/Karachi, peak start inclusive and end exclusive):
 
 Residential TOU: 46.85 peak / 34.53 off-peak PKR/kWh. 47 profiles include residential, commercial, industrial, bulk, agriculture, temporary, public lighting, industrial residential colonies and custom rates.
 
-Bundled rates serve as the initial fallback. Version 1.1.x attempts live updates. Version 1.1.1 is the first catalog-targeted full release; the live website parser remains experimental. The tested bundled/cached fallback is the supported baseline. Minimum tested Home Assistant version: 2026.11.0. A review reminder turns on 2027-01-01, not a legal expiry. No tax, FCA, QTA, fixed charges, net metering or full bill calculation is included. Optional manual per-kWh adjustment approximates known variable surcharges.
+Bundled rates serve as the initial fallback. Version 1.1.x attempts live updates. Version 1.1.1 is the first catalog-targeted full release; the live website parser remains experimental. The tested bundled/cached fallback is the supported baseline. Minimum tested Home Assistant version: 2026.11.0. A review reminder turns on 2027-01-01, not a legal expiry. The original base-rate sensors exclude taxes, FCA, QTA and fixed charges. Optional residential TOU estimates are available from v1.2.0; net metering and exact invoice reconciliation are not supported. Optional manual per-kWh adjustment approximates known variable surcharges.
 
 ## Automatic updates (experimental)
 
@@ -38,6 +38,20 @@ At startup and every six hours, the integration attempts to fetch https://www.le
 On failure, the last successfully validated rate for the selected profile is retained in Home Assistant storage across restarts. If no valid cache exists, bundled rates are used. A persistent notification with a stable ID explains the fallback and is dismissed after recovery. Existing energy sensors remain available. Manual rate overrides take precedence and disable automatic checks. Automatic checks can also be disabled in integration options.
 
 Additional entities: sensor.lesco_tariff_data_source (live/cached/bundled/manual), sensor.lesco_last_tariff_check, sensor.lesco_last_successful_tariff_update, sensor.lesco_tariff_effective_date, sensor.lesco_tariff_update_error, binary_sensor.lesco_using_stored_tariff. Entity IDs may vary. Last successful update is unavailable until the first valid live download.
+
+## Residential TOU tax and bill estimates (v1.2.0)
+
+Open Settings → Devices & services → LESCO → Configure. Enable residential TOU tax-inclusive estimates. This feature is deliberately limited to A-1 Residential TOU (e.g. A-1b(03)T); other profiles retain their original base-rate calculations. Existing current/base rate entities are unchanged.
+
+Defaults: GST 18%, FC/DSS 3.23 PKR/kWh, fixed charge 675 PKR/kW/month, Punjab domestic duty and TV fee zero. Verify these against the applicable invoice. FCA and QTA default to zero (not entered) rather than a stale or proposed adjustment; enter the signed rates notified for your billing period. Enter FCA-eligible units separately when they relate to a previous billing cycle, or -1 to assume the same units. The legacy per-kWh adjustment must not duplicate FCA, QTA or FC.
+
+For the Energy Dashboard use `sensor.lesco_estimated_current_rate_with_taxes` if you want estimated marginal electricity costs including GST and variable charges. It excludes fixed monthly charges, post-tax amounts and threshold-based income tax. Existing `sensor.lesco_current_rate` stays backward-compatible. The estimate spreads FCA across current units only for the marginal forecast; the monthly estimate can use the actual applicable FCA units.
+
+For a monthly bill estimate enter sanctioned load, current/estimated MDI, peak and off-peak kWh manually. Billable demand = max(50% sanctioned load, MDI). GST is estimated on the energy, fixed, duty and variable adjustment subtotal; optional domestic non-ATL income tax is estimated as 7.5% of the pre-income-tax total if at least PKR 25,000. Other post-tax charges/credits can be entered separately. The total and average price sensors are estimates, not an official bill; no automatic meter readings, tax eligibility lookup, arrears, net metering, or automatic FCA/QTA retrieval. If sanctioned load is unknown (0), monthly totals are unavailable. Update the cycle inputs on each bill. Check separate tax treatment, exemptions and rounding on your actual invoice.
+
+Additional sensors include estimated peak/off-peak/current rates with taxes, energy charge, FC, FCA, QTA, duty, GST, income tax, fixed monthly charge, other charges, estimated monthly bill, average cost per unit, and billable demand. Entity IDs depend on your installation.
+
+References: [NEPRA LESCO tariff notifications](https://nepra.org.pk/tariff/Distribution%20LESCO.php), [FBR withholding tax rate cards](https://www.fbr.gov.pk/withholding-tax-rate-card/174298/174301), [FBR sales tax law](https://www.ipv6.fbr.gov.pk/categ/sales-tax-act/301), [National Assembly debt servicing surcharge response](https://www.na.gov.pk/uploads/documents/6afd50126e751_906.pdf), [Punjab energy laws](https://energy.punjab.gov.pk/governing_laws_and_policies). The calculation uses a simplified tax model; reconcile against your invoice.
 
 ## Entities
 

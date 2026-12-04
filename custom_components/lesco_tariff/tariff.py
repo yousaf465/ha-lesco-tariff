@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from .const import PROFILES
+from .billing import estimate
 
 PKT = ZoneInfo("Asia/Karachi")
 
@@ -56,4 +57,5 @@ def snapshot(now: datetime, settings: dict, live: dict | None = None) -> dict:
         "profile": label,
         "review_due": local.date().isoformat() >= "2027-01-01",
         "manual_rates": settings.get("override_rates", False) or settings["profile"].startswith("custom_"),
+        **estimate(settings, high, low, peak),
     }
