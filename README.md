@@ -1,5 +1,7 @@
 # LESCO Electricity Tariff
 
+<img src="custom_components/lesco_tariff/brand/icon.png" alt="LESCO Electricity Tariff integration icon" width="128">
+
 Unofficial Home Assistant integration for Lahore Electric Supply Company tariff prices and seasonal peak hours. No credentials required; automatic checks use the official LESCO website, with offline fallback. Not affiliated with LESCO, NEPRA or Home Assistant.
 
 [![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=yousaf465&repository=ha-lesco-tariff&category=integration)

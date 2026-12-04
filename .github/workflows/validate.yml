@@ -52,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(python -c 'import json; print(json.load(open("custom_components/lesco_tariff/manifest.json"))["version"])')
-          if [ "$version" != "1.1.1" ]; then exit 0; fi
+          if [ "$version" != "1.1.2" ]; then exit 0; fi
           if gh release view "$version" >/dev/null 2>&1; then exit 0; fi
           (cd custom_components && zip -r ../lesco_tariff.zip lesco_tariff)
-          gh release create "$version" lesco_tariff.zip --target "$GITHUB_SHA" --title "LESCO Electricity Tariff v1.1.1" --notes "Catalog metadata for Pakistan (PK); minimum tested Home Assistant 2026.11.0. Bundled and cached tariffs, peak-hour switching and notifications are tested. Automatic LESCO HTML retrieval remains experimental: runtime tests use simulated HTTP responses and the real website format is unverified."
+          gh release create "$version" lesco_tariff.zip --target "$GITHUB_SHA" --title "LESCO Electricity Tariff v1.1.2" --notes "New unofficial integration branding icon (256px and 512px); no changes to tariff calculations. Minimum tested Home Assistant 2026.11.0. Bundled and cached tariffs, peak-hour switching and notifications are tested. Automatic LESCO HTML retrieval remains experimental: runtime tests use simulated HTTP responses and the real website format is unverified."
