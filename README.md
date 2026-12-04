@@ -2,6 +2,8 @@
 
 Unofficial Home Assistant integration for Lahore Electric Supply Company tariff prices and seasonal peak hours. No credentials required; automatic checks use the official LESCO website, with offline fallback. Not affiliated with LESCO, NEPRA or Home Assistant.
 
+[![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=yousaf465&repository=ha-lesco-tariff&category=integration)
+
 ## Installation
 
 Add `yousaf465/ha-lesco-tariff` as a custom Integration repository in Home Assistant Marketplace (where available) or HACS. Install, restart Home Assistant, then Settings → Devices & services → Add integration → LESCO Electricity Tariff.
@@ -25,7 +27,7 @@ Seasonal schedule (Asia/Karachi, peak start inclusive and end exclusive):
 
 Residential TOU: 46.85 peak / 34.53 off-peak PKR/kWh. 47 profiles include residential, commercial, industrial, bulk, agriculture, temporary, public lighting, industrial residential colonies and custom rates.
 
-Bundled rates serve as the initial fallback. Version 1.1.0 attempts live updates. A review reminder turns on 2027-01-01, not a legal expiry. No tax, FCA, QTA, fixed charges, net metering or full bill calculation is included. Optional manual per-kWh adjustment approximates known variable surcharges.
+Bundled rates serve as the initial fallback. Version 1.1.x attempts live updates. Version 1.1.1 is the first catalog-targeted full release; the live website parser remains experimental. The tested bundled/cached fallback is the supported baseline. Minimum tested Home Assistant version: 2026.11.0. A review reminder turns on 2027-01-01, not a legal expiry. No tax, FCA, QTA, fixed charges, net metering or full bill calculation is included. Optional manual per-kWh adjustment approximates known variable surcharges.
 
 ## Automatic updates (experimental)
 

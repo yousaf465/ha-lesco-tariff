@@ -39,20 +39,20 @@ jobs:
       - run: python -m pytest runtime_tests -vv --asyncio-mode=auto
   release:
     # Publish this specifically requested version only after runtime and code checks.
-    # HACS catalog checks are independent; repository topics require owner action.
+    # Require all catalog and runtime checks before publishing.
     if: github.repository == 'yousaf465/ha-lesco-tariff' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: [hassfest, tests, runtime]
+    needs: [hassfest, hacs, tests, runtime]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Publish tested experimental release
+      - name: Publish validated catalog release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(python -c 'import json; print(json.load(open("custom_components/lesco_tariff/manifest.json"))["version"])')
-          if [ "$version" != "1.1.0" ]; then exit 0; fi
+          if [ "$version" != "1.1.1" ]; then exit 0; fi
           if gh release view "$version" >/dev/null 2>&1; then exit 0; fi
           (cd custom_components && zip -r ../lesco_tariff.zip lesco_tariff)
-          gh release create "$version" lesco_tariff.zip --target "$GITHUB_SHA" --title "LESCO Electricity Tariff v1.1.0" --prerelease --notes "Automatic six-hour checks, persistent fallback cache and Home Assistant notifications. Core runtime tests use simulated HTTP responses; the actual LESCO HTML format is unverified. Experimental pre-release."
+          gh release create "$version" lesco_tariff.zip --target "$GITHUB_SHA" --title "LESCO Electricity Tariff v1.1.1" --notes "Catalog metadata for Pakistan (PK); minimum tested Home Assistant 2026.11.0. Bundled and cached tariffs, peak-hour switching and notifications are tested. Automatic LESCO HTML retrieval remains experimental: runtime tests use simulated HTTP responses and the real website format is unverified."

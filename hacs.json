@@ -1,4 +1,6 @@
 {
   "name": "LESCO Electricity Tariff",
-  "homeassistant": "2025.1.0"
+  "country": "PK",
+  "homeassistant": "2026.11.0",
+  "render_readme": true
 }
