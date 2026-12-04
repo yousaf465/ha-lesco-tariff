@@ -9,7 +9,8 @@
           "override_rates": "Override published base rates manually",
           "peak_rate": "Manual peak or flat rate (PKR/kWh)",
           "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
-          "adjustment": "Additional per-kWh adjustment (PKR)"
+          "adjustment": "Additional per-kWh adjustment (PKR)",
+          "auto_update": "Automatically fetch tariffs from official LESCO website"
         }
       }
     },
@@ -30,7 +31,8 @@
           "override_rates": "Override published base rates manually",
           "peak_rate": "Manual peak or flat rate (PKR/kWh)",
           "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
-          "adjustment": "Additional per-kWh adjustment (PKR)"
+          "adjustment": "Additional per-kWh adjustment (PKR)",
+          "auto_update": "Automatically fetch tariffs from official LESCO website"
         }
       }
     },
@@ -72,6 +74,21 @@
       },
       "profile": {
         "name": "Tariff profile"
+      },
+      "data_source": {
+        "name": "Tariff data source"
+      },
+      "last_attempt": {
+        "name": "Last tariff check"
+      },
+      "last_success": {
+        "name": "Last successful tariff update"
+      },
+      "effective_date": {
+        "name": "Tariff effective date"
+      },
+      "source_error": {
+        "name": "Tariff update error"
       }
     },
     "binary_sensor": {
@@ -80,6 +97,9 @@
       },
       "review_due": {
         "name": "Tariff review due"
+      },
+      "using_stored": {
+        "name": "Using stored tariff"
       }
     }
   }

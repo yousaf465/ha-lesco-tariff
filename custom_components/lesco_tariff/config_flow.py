@@ -11,6 +11,7 @@ def schema(settings):
     return vol.Schema({
         vol.Required("profile", default=settings.get("profile", "a1_tou")): selector.SelectSelector(
             selector.SelectSelectorConfig(options=[{"value": key, "label": row[0]} for key, row in PROFILES.items()], mode=selector.SelectSelectorMode.DROPDOWN)),
+        vol.Required("auto_update", default=settings.get("auto_update", True)): bool,
         vol.Required("override_rates", default=settings.get("override_rates", False)): bool,
         vol.Required("peak_rate", default=settings.get("peak_rate", 46.85)): vol.All(vol.Coerce(float), vol.Range(min=0, max=10000)),
         vol.Required("off_peak_rate", default=settings.get("off_peak_rate", 34.53)): vol.All(vol.Coerce(float), vol.Range(min=0, max=10000)),

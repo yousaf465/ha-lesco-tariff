@@ -22,7 +22,7 @@ def window(now: datetime) -> tuple[datetime, datetime]:
     return start, start + timedelta(hours=4)
 
 
-def snapshot(now: datetime, settings: dict) -> dict:
+def snapshot(now: datetime, settings: dict, live: dict | None = None) -> dict:
     local = now.astimezone(PKT)
     start, end = window(now)
     peak = start <= local < end
@@ -33,6 +33,8 @@ def snapshot(now: datetime, settings: dict) -> dict:
     else:
         change, _ = window(local + timedelta(days=1))
     label, high, low = PROFILES[settings["profile"]]
+    if live is not None and live.get("profile") == settings["profile"]:
+        high, low = live["high"], live["low"]
     if settings.get("override_rates") or settings["profile"].startswith("custom_"):
         high = settings["peak_rate"]
         if low is not None:

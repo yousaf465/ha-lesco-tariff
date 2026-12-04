@@ -4,8 +4,8 @@ from .const import SOURCE, SCHEDULE_DATE
 from .entity import LescoEntity
 
 PRICE_KEYS = ("current_rate", "base_rate", "peak_rate", "off_peak_rate", "flat_rate")
-TIME_KEYS = ("peak_start", "peak_end", "next_change")
-KEYS = PRICE_KEYS + TIME_KEYS + ("period", "active_tariff", "profile")
+TIME_KEYS = ("peak_start", "peak_end", "next_change", "last_attempt", "last_success")
+KEYS = PRICE_KEYS + TIME_KEYS + ("period", "active_tariff", "profile", "data_source", "effective_date", "source_error")
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -37,7 +37,9 @@ class LescoSensor(LescoEntity, SensorEntity):
     def extra_state_attributes(self):
         if self.key not in PRICE_KEYS:
             return None
-        return {"source": SOURCE, "bundled_schedule_date": SCHEDULE_DATE,
+        return {"source": self.coordinator.data["source_url"], "bundled_schedule_date": SCHEDULE_DATE,
+                "data_source": self.coordinator.data["data_source"],
+                "effective_date": self.coordinator.data["effective_date"],
                 "manual_rates": self.coordinator.data["manual_rates"],
                 "review_due": self.coordinator.data["review_due"],
                 "includes_taxes": False}

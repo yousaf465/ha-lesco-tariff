@@ -1,6 +1,6 @@
 # LESCO Electricity Tariff
 
-Unofficial Home Assistant integration for Lahore Electric Supply Company tariff prices and seasonal peak hours. No credentials or cloud service required. Not affiliated with LESCO, NEPRA or Home Assistant.
+Unofficial Home Assistant integration for Lahore Electric Supply Company tariff prices and seasonal peak hours. No credentials required; automatic checks use the official LESCO website, with offline fallback. Not affiliated with LESCO, NEPRA or Home Assistant.
 
 ## Installation
 
@@ -25,7 +25,15 @@ Seasonal schedule (Asia/Karachi, peak start inclusive and end exclusive):
 
 Residential TOU: 46.85 peak / 34.53 off-peak PKR/kWh. 47 profiles include residential, commercial, industrial, bulk, agriculture, temporary, public lighting, industrial residential colonies and custom rates.
 
-Rates are bundled snapshots, not live updates. A review reminder turns on 2027-01-01, not a legal expiry. No tax, FCA, QTA, fixed charges, net metering or full bill calculation is included. Optional manual per-kWh adjustment approximates known variable surcharges.
+Bundled rates serve as the initial fallback. Version 1.1.0 attempts live updates. A review reminder turns on 2027-01-01, not a legal expiry. No tax, FCA, QTA, fixed charges, net metering or full bill calculation is included. Optional manual per-kWh adjustment approximates known variable surcharges.
+
+## Automatic updates (experimental)
+
+At startup and every six hours, the integration attempts to fetch https://www.lesco.gov.pk/ElectricityTariffs. It accepts only explicitly dated, unambiguous HTML tariff tables with the selected category and clearly labelled PKR/kWh variable charge columns. The actual LESCO page was inaccessible during development, so its real HTML format is not verified; linked PDFs, redirects, complex tables and undated schedules are rejected rather than guessed. Rates older than the bundled or stored version, future-effective tariffs and conflicting same-date changes are rejected. This does not fetch peak-hour schedule changes.
+
+On failure, the last successfully validated rate for the selected profile is retained in Home Assistant storage across restarts. If no valid cache exists, bundled rates are used. A persistent notification with a stable ID explains the fallback and is dismissed after recovery. Existing energy sensors remain available. Manual rate overrides take precedence and disable automatic checks. Automatic checks can also be disabled in integration options.
+
+Additional entities: sensor.lesco_tariff_data_source (live/cached/bundled/manual), sensor.lesco_last_tariff_check, sensor.lesco_last_successful_tariff_update, sensor.lesco_tariff_effective_date, sensor.lesco_tariff_update_error, binary_sensor.lesco_using_stored_tariff. Entity IDs may vary. Last successful update is unavailable until the first valid live download.
 
 ## Entities
 
