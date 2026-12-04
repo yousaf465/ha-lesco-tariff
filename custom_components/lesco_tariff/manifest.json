@@ -1,0 +1,14 @@
+{
+  "domain": "lesco_tariff",
+  "name": "LESCO Electricity Tariff",
+  "codeowners": [
+    "@yousaf465"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/yousaf465/ha-lesco-tariff",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/yousaf465/ha-lesco-tariff/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

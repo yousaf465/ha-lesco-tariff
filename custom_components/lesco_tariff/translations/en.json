@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "LESCO tariff settings",
+        "description": "Choose the category on your electricity bill. For non-TOU residential customers choose the billed slab manually. Manual rates are ignored unless override is enabled or a custom profile is selected. Adjustment is added to the current base rate.",
+        "data": {
+          "profile": "Tariff category / billing slab",
+          "override_rates": "Override published base rates manually",
+          "peak_rate": "Manual peak or flat rate (PKR/kWh)",
+          "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
+          "adjustment": "Additional per-kWh adjustment (PKR)"
+        }
+      }
+    },
+    "error": {
+      "invalid_rate": "Rates must be finite and the adjusted rate must not be negative."
+    },
+    "abort": {
+      "already_configured": "LESCO is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "LESCO tariff settings",
+        "description": "Choose the category on your electricity bill. For non-TOU residential customers choose the billed slab manually. Manual rates are ignored unless override is enabled or a custom profile is selected. Adjustment is added to the current base rate.",
+        "data": {
+          "profile": "Tariff category / billing slab",
+          "override_rates": "Override published base rates manually",
+          "peak_rate": "Manual peak or flat rate (PKR/kWh)",
+          "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
+          "adjustment": "Additional per-kWh adjustment (PKR)"
+        }
+      }
+    },
+    "error": {
+      "invalid_rate": "Rates must be finite and the adjusted rate must not be negative."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "current_rate": {
+        "name": "Current rate"
+      },
+      "base_rate": {
+        "name": "Base rate"
+      },
+      "peak_rate": {
+        "name": "Peak rate"
+      },
+      "off_peak_rate": {
+        "name": "Off-peak rate"
+      },
+      "flat_rate": {
+        "name": "Flat rate"
+      },
+      "peak_start": {
+        "name": "Peak start"
+      },
+      "peak_end": {
+        "name": "Peak end"
+      },
+      "next_change": {
+        "name": "Next peak schedule change"
+      },
+      "period": {
+        "name": "Peak period"
+      },
+      "active_tariff": {
+        "name": "Active tariff"
+      },
+      "profile": {
+        "name": "Tariff profile"
+      }
+    },
+    "binary_sensor": {
+      "peak": {
+        "name": "Peak hours"
+      },
+      "review_due": {
+        "name": "Tariff review due"
+      }
+    }
+  }
+}
