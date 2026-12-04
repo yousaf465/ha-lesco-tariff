@@ -23,8 +23,11 @@ def schema(settings, billing=False):
             marker = vol.Optional(key, default=settings.get(key, default))
             if isinstance(default, bool):
                 fields[marker] = bool
+            elif isinstance(default, str):
+                choices = {"demand_basis": ["auto","none","sanctioned","half_mdi","quarter_mdi","mdi"], "phase":["single","three"], "income_tax_mode":["auto","none","domestic","commercial","industrial"]}
+                fields[marker] = selector.SelectSelector(selector.SelectSelectorConfig(options=choices[key], mode=selector.SelectSelectorMode.DROPDOWN))
             else:
-                lo = -1 if key == "fca_kwh" else (-1000 if key in ("fca_per_kwh", "qta_per_kwh") else (-1000000 if key == "other_bill_amount" else 0))
+                lo = -1 if default == -1.0 else (-1000 if key in ("fca_per_kwh", "qta_per_kwh") else (-1000000 if key in ("other_bill_amount","other_taxable_amount") else 0))
                 hi = 100 if key.endswith("_pct") else 1000000
                 fields[marker] = vol.All(vol.Coerce(float), vol.Range(min=lo, max=hi))
     return vol.Schema(fields)

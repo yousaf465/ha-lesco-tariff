@@ -25,7 +25,7 @@
     "step": {
       "init": {
         "title": "LESCO tariff settings",
-        "description": "Choose the category on your electricity bill. For non-TOU residential customers choose the billed slab manually. Manual rates are ignored unless override is enabled or a custom profile is selected. Adjustment is added to the current base rate. Optional estimated billing is for A-1 Residential TOU only. Set FCA/QTA from the applicable bill; zero means not entered. Enter sanctioned load and cycle kWh for a monthly estimate. Do not duplicate charges in the legacy adjustment field.",
+        "description": "Choose the category printed on your bill. Enable billing estimates for any profile. -1 uses category defaults for fixed charges and FC, or current units for FCA/QTA. For flat tariffs enter total units in off-peak or peak field. Set FCA/QTA and applicable tax exemptions from your bill; do not duplicate adjustments. Verify demand basis for agriculture, temporary and special contracts.",
         "data": {
           "profile": "Tariff category / billing slab",
           "override_rates": "Override published base rates manually",
@@ -33,13 +33,13 @@
           "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
           "adjustment": "Additional per-kWh adjustment (PKR)",
           "auto_update": "Automatically fetch tariffs from official LESCO website",
-          "billing_enabled": "Enable residential TOU tax-inclusive estimates",
+          "billing_enabled": "Enable tax-inclusive billing estimates",
           "gst_pct": "GST (%)",
-          "fc_per_kwh": "FC / debt servicing surcharge (PKR/kWh)",
+          "fc_per_kwh": "FC / debt servicing surcharge (PKR/kWh; -1 = profile estimate)",
           "fca_per_kwh": "FCA / FPA (PKR/kWh; signed)",
           "qta_per_kwh": "QTA (PKR/kWh; signed)",
           "duty_pct": "Electricity duty (% of base energy charge)",
-          "fixed_per_kw": "Fixed monthly charge (PKR/kW)",
+          "fixed_per_kw": "Fixed charge (PKR/kW; -1 = profile default)",
           "sanctioned_kw": "Sanctioned load (kW; 0 = unknown)",
           "mdi_kw": "Monthly MDI (kW; enter from meter or bill)",
           "peak_kwh": "Billing period peak consumption (kWh)",
@@ -47,7 +47,20 @@
           "fca_kwh": "FCA applicable units (kWh; -1 = same as current period)",
           "non_atl": "Domestic consumer not on active taxpayers list",
           "tv_fee": "TV / fixed fee if billed (PKR)",
-          "other_bill_amount": "Other post-tax charges or credits (PKR; signed)"
+          "other_bill_amount": "Other post-tax charges or credits (PKR; signed)",
+          "fixed_per_month": "Fixed charge (PKR/month; -1 = profile default)",
+          "demand_basis": "Fixed charge demand basis (auto = profile default)",
+          "minimum_bill": "Minimum bill before taxes (PKR; -1 = profile default)",
+          "phase": "Connection phase for lifeline minimum bill",
+          "duty_per_kwh": "Electricity duty (PKR/kWh)",
+          "qta_kwh": "QTA applicable units (-1 = current units)",
+          "income_tax_mode": "Income tax classification (auto = inferred from tariff)",
+          "income_tax_override": "Actual income tax amount (PKR; -1 = calculate)",
+          "further_tax_pct": "Further tax (%) if applicable",
+          "extra_tax_pct": "Extra tax (%) if applicable",
+          "retailer_tax_pct": "Retailer tax (%) if applicable",
+          "prior_slab_rate": "Previous protected slab rate (PKR/kWh; -1 = bundled rate)",
+          "other_taxable_amount": "Other taxable charges or credits (PKR)"
         }
       }
     },
@@ -149,6 +162,24 @@
       },
       "billable_kw": {
         "name": "Billable demand"
+      },
+      "estimated_flat_rate": {
+        "name": "Estimated flat rate with taxes"
+      },
+      "estimated_further_tax": {
+        "name": "Estimated further tax"
+      },
+      "estimated_extra_tax": {
+        "name": "Estimated extra tax"
+      },
+      "estimated_retailer_tax": {
+        "name": "Estimated retailer tax"
+      },
+      "estimated_minimum_topup": {
+        "name": "Estimated minimum bill adjustment"
+      },
+      "billing_status": {
+        "name": "Billing estimate status"
       }
     },
     "binary_sensor": {

@@ -51,3 +51,11 @@ PROFILES = {
     "custom_flat": ("Custom flat rate (manual)", 0.0, None),
     "custom_tou": ("Custom TOU rates (manual)", 0.0, 0.0),
 }
+
+# Seasonal industrial energy rates are 125% of the corresponding B tariff.
+# Fixed-charge multiplier is independently configurable in the billing options.
+PROFILES["a3_prepaid"] = ("A-3 General services prepaid", 42.48, None)
+for key, (label, high, low) in tuple(PROFILES.items()):
+    if key.startswith("b") and key != "b_prepaid":
+        PROFILES["f_" + key] = ("F Seasonal " + label, round(high * 1.25, 4),
+                                  round(low * 1.25, 4) if low is not None else None)

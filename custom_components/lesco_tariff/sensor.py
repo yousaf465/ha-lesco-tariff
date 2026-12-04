@@ -5,15 +5,13 @@ from .billing import PRICE_FIELDS, MONEY_FIELDS
 from .entity import LescoEntity
 
 PRICE_KEYS = ("current_rate", "base_rate", "peak_rate", "off_peak_rate", "flat_rate")
-ESTIMATE_KEYS = PRICE_FIELDS + MONEY_FIELDS + ("estimated_average_rate", "billable_kw")
+ESTIMATE_KEYS = PRICE_FIELDS + MONEY_FIELDS + ("estimated_average_rate", "billable_kw", "billing_status")
 TIME_KEYS = ("peak_start", "peak_end", "next_change", "last_attempt", "last_success")
 KEYS = PRICE_KEYS + TIME_KEYS + ESTIMATE_KEYS + ("period", "active_tariff", "profile", "data_source", "effective_date", "source_error")
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    settings = {**entry.data, **entry.options}
-    keys = KEYS if settings["profile"] == "a1_tou" else tuple(k for k in KEYS if k not in ESTIMATE_KEYS)
-    async_add_entities([LescoSensor(entry, key) for key in keys])
+    async_add_entities([LescoSensor(entry, key) for key in KEYS])
 
 
 class LescoSensor(LescoEntity, SensorEntity):

@@ -16,3 +16,16 @@ async def test_billing_estimate_entities(hass, enable_custom_integrations):
     assert float(hass.states.get("sensor.lesco_estimated_peak_rate_with_taxes").state) == 59.0944
     assert float(hass.states.get("sensor.lesco_peak_rate").state) == 46.85
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+@pytest.mark.asyncio
+async def test_commercial_estimates(hass, enable_custom_integrations):
+    entry = MockConfigEntry(domain=DOMAIN, title="LESCO", data={
+        "profile":"a2_small","auto_update":False,"billing_enabled":True,
+        "off_peak_kwh":100,"further_tax_pct":4})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert float(hass.states.get("sensor.lesco_estimated_monthly_fixed_charge").state)==1000
+    assert float(hass.states.get("sensor.lesco_estimated_further_tax").state)>0
+    assert float(hass.states.get("sensor.lesco_estimated_income_tax").state)>0
+    assert await hass.config_entries.async_unload(entry.entry_id)

@@ -52,7 +52,7 @@ class BillingTests(unittest.TestCase):
 
     def test_disabled_and_other_profiles(self):
         self.assertIsNone(estimate({"profile":"a1_tou"},46.85,34.53,False)["estimated_current_rate"])
-        self.assertIsNone(estimate({"profile":"a2_tou","billing_enabled":True},46.85,34.53,False)["estimated_current_rate"])
+        self.assertIsNotNone(estimate({"profile":"a2_tou","billing_enabled":True},46.85,34.53,False)["estimated_current_rate"])
 
     def test_base_sensor_unchanged(self):
         d = snapshot(datetime(2026,12,5,18,tzinfo=PKT),self.settings())
