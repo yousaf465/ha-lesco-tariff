@@ -1,6 +1,6 @@
 """Runtime tests against actual Home Assistant Core, with controlled HTTP responses."""
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -62,11 +62,14 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
     entry.add_to_hass(hass)
     callbacks = []
     def capture_interval(hass, action, interval):
-        assert interval.total_seconds() == 21600
+        assert interval.total_seconds() == 3600
         callbacks.append(action)
         return lambda: None
-    from homeassistant.helpers import storage
+    clock = MagicMock(return_value=datetime.now(timezone.utc))
+    def advance(days):
+        clock.return_value += timedelta(days=days)
     with (
+        patch("custom_components.lesco_tariff.utcnow", clock),
         patch("custom_components.lesco_tariff.async_get_clientsession", return_value=session),
         patch("custom_components.lesco_tariff.async_track_time_interval", side_effect=capture_interval),
         patch.object(persistent_notification, "async_create", wraps=persistent_notification.async_create) as notify,
@@ -80,6 +83,17 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
         assert state(hass, "binary_sensor.lesco_using_stored_tariff") == "on"
         assert float(state(hass, "sensor.lesco_peak_rate")) == 46.85
         assert notify.call_count >= 1
+        # No request before the full fortnight, even after reloading.
+        assert session.get.call_count == 1
+        advance(13)
+        await callbacks[-1](clock.return_value)
+        assert session.get.call_count == 1
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert session.get.call_count == 1
+        assert state(hass, "sensor.lesco_tariff_data_source") == "bundled"
+        advance(1)
         # Recover using a synthetic, explicitly dated tariff document.
         cm.__aenter__.side_effect = None
         await callbacks[-1](datetime.now(timezone.utc))
@@ -90,6 +104,7 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
         assert dismiss.call_count >= 1
         # Cache survives unloading and reloading with the source offline.
         cm.__aenter__.side_effect = OSError("simulated offline again")
+        advance(14)
         await callbacks[-1](datetime.now(timezone.utc))
         await hass.async_block_till_done()
         assert state(hass, "sensor.lesco_tariff_data_source") == "cached"
@@ -100,7 +115,9 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
         await eventually(hass, lambda: entry.runtime_data.data["source_error"] != "None")
         assert state(hass, "sensor.lesco_tariff_data_source") == "cached"
         assert float(state(hass, "sensor.lesco_peak_rate")) == 48.25
+        assert session.get.call_count == 3
         # Unrecognized HTML cannot overwrite the previously saved rate.
+        advance(14)
         cm.__aenter__.side_effect = None
         response.content.read.return_value = b"<html>unrecognized data</html>"
         await callbacks[-1](datetime.now(timezone.utc))

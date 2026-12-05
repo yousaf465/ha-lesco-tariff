@@ -19,6 +19,20 @@ from .tariff import PKT, snapshot
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+REFRESH_INTERVAL = timedelta(days=14)
+REFRESH_META = "_refresh"
+# Keep the clock injectable for runtime tests.
+utcnow = dt_util.utcnow
+
+
+def parse_timestamp(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        stamp = dt_util.parse_datetime(value)
+        return stamp if stamp and stamp.tzinfo else None
+    except (ValueError, TypeError):
+        return None
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -36,12 +50,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:
         _LOGGER.exception("Unable to read stored LESCO tariffs; using bundled rates")
     record = cache.get(profile)
-    today = lambda: dt_util.utcnow().astimezone(PKT).date()
+    today = lambda: utcnow().astimezone(PKT).date()
     if not valid_record(record, profile, today()):
         record = None
     status = "manual" if manual else ("cached" if record else "bundled")
-    error = None
-    last_attempt = None
+    meta = cache.get(REFRESH_META, {})
+    if not isinstance(meta, dict):
+        meta = {}
+    last_attempt = parse_timestamp(meta.get("attempted_at"))
+    # Migrate existing successful downloads without fetching prematurely.
+    if last_attempt is None:
+        dates = [parse_timestamp(v.get("fetched_at")) for k, v in cache.items()
+                 if k != REFRESH_META and isinstance(v, dict)]
+        last_attempt = max((d for d in dates if d is not None), default=None)
+    error = meta.get("error") if enabled and meta.get("profile") == profile else None
+    if not isinstance(error, str):
+        error = None
+    if enabled and record and not error and meta.get("profile") == profile and meta.get("success"):
+        status = "live"
     lock = asyncio.Lock()
     coordinator = DataUpdateCoordinator(hass, _LOGGER, name="LESCO tariff", always_update=False)
     entry.runtime_data = coordinator
@@ -55,6 +81,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data.update({
             "data_source": status,
             "last_attempt": last_attempt,
+            "next_tariff_check": (last_attempt + REFRESH_INTERVAL if last_attempt else utcnow()) if enabled else None,
             "last_success": dt_util.parse_datetime(record["fetched_at"]) if record and record.get("fetched_at") else None,
             "effective_date": record["effective_date"] if live else SCHEDULE_DATE,
             "source_error": error or "None",
@@ -68,8 +95,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not enabled or lock.locked():
             return
         async with lock:
-            last_attempt = dt_util.utcnow()
+            now = utcnow()
+            if last_attempt is not None and now < last_attempt + REFRESH_INTERVAL:
+                return
+            last_attempt = now
             try:
+                # Persist before touching the network: restart/reload cannot bypass the limit.
+                pending = {**cache, REFRESH_META: {"attempted_at": now.isoformat(),
+                           "profile": profile, "success": False,
+                           "error": "Previous tariff check did not complete"}}
+                await store.async_save(pending)
+                cache.update(pending)
                 session = async_get_clientsession(hass)
                 async with session.get(URL, timeout=aiohttp.ClientTimeout(total=25), allow_redirects=False) as response:
                     if response.status != 200:
@@ -90,8 +126,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     raise ValueError("Conflicting prices with the same effective date")
                 if min(candidate["high"], candidate["low"] if candidate["low"] is not None else candidate["high"]) + settings.get("adjustment", 0) < 0:
                     raise ValueError("New tariff conflicts with configured adjustment")
-                candidate["fetched_at"] = dt_util.utcnow().isoformat()
-                updated = {**cache, profile: candidate}
+                candidate["fetched_at"] = utcnow().isoformat()
+                updated = {**cache, profile: candidate, REFRESH_META: {
+                    "attempted_at": last_attempt.isoformat(), "profile": profile,
+                    "success": True, "error": None}}
                 await store.async_save(updated)
                 cache.update(updated)
                 record = candidate
@@ -100,22 +138,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             except Exception as exc:
                 status = "cached" if record else "bundled"
                 error = str(exc)[:240] or type(exc).__name__
+                failure = {**cache, REFRESH_META: {"attempted_at": last_attempt.isoformat(),
+                           "profile": profile, "success": False, "error": error}}
+                try:
+                    await store.async_save(failure)
+                    cache.update(failure)
+                except Exception:
+                    _LOGGER.exception("Unable to persist LESCO retry metadata")
                 persistent_notification.async_create(
                     hass, f"LESCO tariff update failed: {error}. Using {status} rates "
                     f"(effective {record['effective_date'] if record else SCHEDULE_DATE}). "
-                    "Energy pricing and seasonal peak hours continue. Retrying every six hours.",
+                    "Energy pricing and seasonal peak hours continue. Next retry is due in 14 days.",
                     title="LESCO: using stored tariff", notification_id=notification_id)
                 _LOGGER.warning("LESCO refresh failed; using %s rates: %s", status, error)
-            tick(dt_util.utcnow())
+            tick(utcnow())
 
     # Ignore incompatible cached rates after a user adjustment changes.
     if record and min(record["high"], record["low"] if record["low"] is not None else record["high"]) + settings.get("adjustment", 0) < 0:
         record = None
         status = "manual" if manual else "bundled"
-    tick(dt_util.utcnow())
+    tick(utcnow())
     entry.async_on_unload(async_track_utc_time_change(hass, tick, second=0))
     if enabled:
-        entry.async_on_unload(async_track_time_interval(hass, refresh, timedelta(hours=6)))
+        if error and last_attempt is not None and utcnow() < last_attempt + REFRESH_INTERVAL:
+            persistent_notification.async_create(
+                hass, f"Using {status} tariff rates. Previous update failed: {error}. "
+                f"Next check due {last_attempt + REFRESH_INTERVAL:%Y-%m-%d %H:%M UTC}.",
+                title="LESCO: using stored tariff", notification_id=notification_id)
+        # Hourly local due-time check; HTTP is gated to one attempt per 14 days.
+        entry.async_on_unload(async_track_time_interval(hass, refresh, timedelta(hours=1)))
         entry.async_create_background_task(hass, refresh(), "LESCO startup refresh")
     else:
         persistent_notification.async_dismiss(hass, notification_id)

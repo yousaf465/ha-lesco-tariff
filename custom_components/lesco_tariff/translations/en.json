@@ -10,7 +10,7 @@
           "peak_rate": "Manual peak or flat rate (PKR/kWh)",
           "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
           "adjustment": "Additional per-kWh adjustment (PKR)",
-          "auto_update": "Automatically fetch tariffs from official LESCO website"
+          "auto_update": "Automatically fetch tariffs from LESCO every 14 days"
         }
       }
     },
@@ -32,7 +32,7 @@
           "peak_rate": "Manual peak or flat rate (PKR/kWh)",
           "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
           "adjustment": "Additional per-kWh adjustment (PKR)",
-          "auto_update": "Automatically fetch tariffs from official LESCO website",
+          "auto_update": "Automatically fetch tariffs from LESCO every 14 days",
           "billing_enabled": "Enable tax-inclusive billing estimates",
           "gst_pct": "GST (%)",
           "fc_per_kwh": "FC / debt servicing surcharge (PKR/kWh; -1 = profile estimate)",
@@ -180,6 +180,9 @@
       },
       "billing_status": {
         "name": "Billing estimate status"
+      },
+      "next_tariff_check": {
+        "name": "Next tariff check"
       }
     },
     "binary_sensor": {
