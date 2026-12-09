@@ -1,10 +1,13 @@
 """Profile-specific billing estimates. Verify inputs against the official invoice."""
 import math
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from .const import PROFILES
+from .adjustments import fuel_adjustment
 
 DEFAULTS = {
     "billing_enabled": False, "gst_pct": 18.0, "fc_per_kwh": -1.0,
-    "fca_per_kwh": 0.0, "qta_per_kwh": 0.0, "duty_pct": 0.0,
+    "fca_per_kwh": 0.0, "ffca_exempt": False, "qta_per_kwh": 0.0, "duty_pct": 0.0,
     "duty_per_kwh": 0.0, "fixed_per_kw": -1.0, "fixed_per_month": -1.0,
     "demand_basis": "auto", "minimum_bill": -1.0, "phase": "single",
     "sanctioned_kw": 0.0, "mdi_kw": 0.0, "peak_kwh": 0.0,
@@ -17,11 +20,11 @@ DEFAULTS = {
 PRICE_FIELDS = ("estimated_current_rate", "estimated_peak_rate", "estimated_off_peak_rate",
                 "estimated_flat_rate")
 MONEY_FIELDS = ("estimated_energy_charge", "estimated_fc_charge", "estimated_fca_charge",
-                "estimated_qta_charge", "estimated_fixed_charge", "estimated_duty",
+                "estimated_ffca_charge", "estimated_qta_charge", "estimated_fixed_charge", "estimated_duty",
                 "estimated_gst", "estimated_income_tax", "estimated_other_charges",
                 "estimated_further_tax", "estimated_extra_tax", "estimated_retailer_tax",
                 "estimated_minimum_topup", "estimated_monthly_bill")
-ALL_FIELDS = PRICE_FIELDS + MONEY_FIELDS + ("estimated_average_rate", "billable_kw", "billing_status")
+ALL_FIELDS = PRICE_FIELDS + MONEY_FIELDS + ("estimated_average_rate", "billable_kw", "billing_status", "ffca_rate")
 
 # Per-consumer monthly fixed amount, PKR/kW, demand basis, minimum charge.
 # February 2026 SRO 279 and uniform tariff guide; ambiguous demand bases
@@ -98,10 +101,15 @@ def tax_mode(profile):
         return "industrial"
     return "none"  # other connection classifications must be confirmed manually
 
-def estimate(settings, high, low, is_peak):
+def estimate(settings, high, low, is_peak, billing_date=None):
     data = dict.fromkeys(ALL_FIELDS)
     v = values(settings)
     profile = settings["profile"]
+    billing_date = billing_date or datetime.now(ZoneInfo("Asia/Karachi")).date()
+    active, ffca_rate = fuel_adjustment(billing_date, v["ffca_exempt"])
+    data["ffca_rate"] = ffca_rate
+    # The notified FFCA replaces ordinary monthly FCA even when exempt.
+    fca_rate = 0.0 if active else v["fca_per_kwh"]
     if not v["billing_enabled"]:
         data["billing_status"] = "disabled"
         return data
@@ -115,7 +123,7 @@ def estimate(settings, high, low, is_peak):
     adjustment = settings.get("adjustment", 0.0)
     def marginal(base):
         taxable = (base + adjustment + base * duty + v["duty_per_kwh"] +
-                   fc_rate + v["fca_per_kwh"] + v["qta_per_kwh"])
+                   fc_rate + fca_rate + ffca_rate + v["qta_per_kwh"])
         return round(taxable + max(0, taxable) * (gst + extra), 4)
     data["estimated_current_rate"] = marginal(high if is_peak or low is None else low)
     if low is None:
@@ -158,7 +166,8 @@ def estimate(settings, high, low, is_peak):
             previous = PROFILES["a1_protected_100"][1]
         energy = min(units,100) * previous + max(0,units-100) * high
     fc = units * fc_rate
-    fca = (units if v["fca_kwh"] == -1 else v["fca_kwh"]) * v["fca_per_kwh"]
+    fca = (units if v["fca_kwh"] == -1 else v["fca_kwh"]) * fca_rate
+    ffca = units * ffca_rate
     qta = (units if v["qta_kwh"] == -1 else v["qta_kwh"]) * v["qta_per_kwh"]
     load, mdi = v["sanctioned_kw"], v["mdi_kw"]
     billable = {"none":0, "sanctioned":load, "half_mdi":max(load/2,mdi),
@@ -166,7 +175,7 @@ def estimate(settings, high, low, is_peak):
     fixed = monthly + billable * per_kw
     topup = max(0, minimum - (energy + fixed))
     ed = energy * duty + units * v["duty_per_kwh"]
-    taxable = energy + units * adjustment + fc + fca + qta + fixed + ed + topup + v["other_taxable_amount"]
+    taxable = energy + units * adjustment + fc + fca + ffca + qta + fixed + ed + topup + v["other_taxable_amount"]
     sales_tax = max(0,taxable) * gst
     further = max(0,taxable) * v["further_tax_pct"] / 100
     extra_tax = max(0,taxable) * v["extra_tax_pct"] / 100
@@ -178,7 +187,7 @@ def estimate(settings, high, low, is_peak):
     it = v["income_tax_override"] if v["income_tax_override"] >= 0 else income_tax(before_income_tax,mode,v["non_atl"])
     total = before_income_tax + it
     data.update(estimated_energy_charge=round(energy,2), estimated_fc_charge=round(fc,2),
-                estimated_fca_charge=round(fca,2), estimated_qta_charge=round(qta,2),
+                estimated_fca_charge=round(fca,2), estimated_ffca_charge=round(ffca,2), estimated_qta_charge=round(qta,2),
                 estimated_fixed_charge=round(fixed,2), estimated_minimum_topup=round(topup,2),
                 estimated_duty=round(ed,2), estimated_gst=round(sales_tax,2),
                 estimated_further_tax=round(further,2), estimated_extra_tax=round(extra_tax,2),

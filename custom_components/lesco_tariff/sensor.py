@@ -2,10 +2,11 @@
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
 from .const import SCHEDULE_DATE
 from .billing import PRICE_FIELDS, MONEY_FIELDS
+from .adjustments import FFCA_SOURCE, FFCA_SRO, FFCA_START, FFCA_END
 from .entity import LescoEntity
 
 PRICE_KEYS = ("current_rate", "base_rate", "peak_rate", "off_peak_rate", "flat_rate")
-ESTIMATE_KEYS = PRICE_FIELDS + MONEY_FIELDS + ("estimated_average_rate", "billable_kw", "billing_status")
+ESTIMATE_KEYS = PRICE_FIELDS + MONEY_FIELDS + ("estimated_average_rate", "billable_kw", "billing_status", "ffca_rate")
 TIME_KEYS = ("peak_start", "peak_end", "next_change", "last_attempt", "last_success", "next_tariff_check")
 KEYS = PRICE_KEYS + TIME_KEYS + ESTIMATE_KEYS + ("period", "active_tariff", "profile", "data_source", "effective_date", "source_error")
 
@@ -17,7 +18,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class LescoSensor(LescoEntity, SensorEntity):
     def __init__(self, entry, key):
         super().__init__(entry, key)
-        if key in PRICE_KEYS + PRICE_FIELDS + ("estimated_average_rate",):
+        if key in PRICE_KEYS + PRICE_FIELDS + ("estimated_average_rate", "ffca_rate"):
             self._attr_native_unit_of_measurement = "PKR/kWh"
             self._attr_suggested_display_precision = 2
             self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -45,9 +46,13 @@ class LescoSensor(LescoEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        if self.key in ("ffca_rate", "estimated_ffca_charge"):
+            return {"source": FFCA_SOURCE, "notification": FFCA_SRO,
+                    "billing_start": FFCA_START.isoformat(), "billing_end_exclusive": FFCA_END.isoformat(),
+                    "ordinary_fca_replaced": True, "includes_taxes": False}
         if self.key in ESTIMATE_KEYS:
             return {"estimate": True, "includes_taxes": self.key in PRICE_FIELDS + ("estimated_average_rate", "estimated_monthly_bill"),
-                    "monthly_inputs": "manual", "adjustments_source": "manual",
+                    "monthly_inputs": "manual", "adjustments_source": "notified FFCA during control period; other adjustments manual",
                     "fixed_and_income_tax_in_unit_price": False if self.key in PRICE_FIELDS else None}
         if self.key not in PRICE_KEYS:
             return None

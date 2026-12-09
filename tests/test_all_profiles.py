@@ -4,7 +4,11 @@ from pathlib import Path
 pkg = sys.modules.setdefault("lesco_tariff", types.ModuleType("lesco_tariff"))
 pkg.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components" / "lesco_tariff")]
 from lesco_tariff.const import PROFILES
-from lesco_tariff.billing import FIXED, estimate, income_tax
+from lesco_tariff.billing import FIXED, estimate as estimate_for_date, income_tax
+from datetime import date
+
+def estimate(*args):
+    return estimate_for_date(*args, billing_date=date(2026, 11, 1))
 
 class AllProfiles(unittest.TestCase):
     def test_all(self):

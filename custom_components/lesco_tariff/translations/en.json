@@ -25,7 +25,7 @@
     "step": {
       "init": {
         "title": "LESCO tariff settings",
-        "description": "Choose the category printed on your bill. Enable billing estimates for any profile. -1 uses category defaults for fixed charges and FC, or current units for FCA/QTA. For flat tariffs enter total units in off-peak or peak field. Set FCA/QTA and applicable tax exemptions from your bill; do not duplicate adjustments. Verify demand basis for agriculture, temporary and special contracts.",
+        "description": "Choose the category printed on your bill. Enable billing estimates for any profile. -1 uses category defaults for fixed charges and FC, or current units for FCA/QTA. For flat tariffs enter total units in off-peak or peak field. Set FCA/QTA and applicable tax exemptions from your bill; do not duplicate adjustments. Verify demand basis for agriculture, temporary and special contracts. Official FFCA of PKR 2.86/kWh applies December 2026–February 2027 in place of ordinary FCA. Verify any exemptions. The billing estimate assumes the current Pakistan calendar month is the billing month.",
         "data": {
           "profile": "Tariff category / billing slab",
           "override_rates": "Override published base rates manually",
@@ -36,7 +36,7 @@
           "billing_enabled": "Enable tax-inclusive billing estimates",
           "gst_pct": "GST (%)",
           "fc_per_kwh": "FC / debt servicing surcharge (PKR/kWh; -1 = profile estimate)",
-          "fca_per_kwh": "FCA / FPA (PKR/kWh; signed)",
+          "fca_per_kwh": "Ordinary FCA / FPA (ignored during notified FFCA control period)",
           "qta_per_kwh": "QTA (PKR/kWh; signed)",
           "duty_pct": "Electricity duty (% of base energy charge)",
           "fixed_per_kw": "Fixed charge (PKR/kW; -1 = profile default)",
@@ -60,7 +60,8 @@
           "extra_tax_pct": "Extra tax (%) if applicable",
           "retailer_tax_pct": "Retailer tax (%) if applicable",
           "prior_slab_rate": "Previous protected slab rate (PKR/kWh; -1 = bundled rate)",
-          "other_taxable_amount": "Other taxable charges or credits (PKR)"
+          "other_taxable_amount": "Other taxable charges or credits (PKR)",
+          "ffca_exempt": "Exempt from notified FFCA (only if confirmed on bill or by applicable order)"
         }
       }
     },
@@ -183,6 +184,12 @@
       },
       "next_tariff_check": {
         "name": "Next tariff check"
+      },
+      "ffca_rate": {
+        "name": "Notified FFCA rate"
+      },
+      "estimated_ffca_charge": {
+        "name": "Estimated FFCA charge"
       }
     },
     "binary_sensor": {

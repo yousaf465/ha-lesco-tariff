@@ -57,5 +57,5 @@ def snapshot(now: datetime, settings: dict, live: dict | None = None) -> dict:
         "profile": label,
         "review_due": local.date().isoformat() >= "2027-01-01",
         "manual_rates": settings.get("override_rates", False) or settings["profile"].startswith("custom_"),
-        **estimate(settings, high, low, peak),
+        **estimate(settings, high, low, peak, local.date()),
     }

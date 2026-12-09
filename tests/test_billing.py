@@ -7,7 +7,11 @@ from datetime import datetime
 
 pkg = sys.modules.setdefault("lesco_tariff", types.ModuleType("lesco_tariff"))
 pkg.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components" / "lesco_tariff")]
-from lesco_tariff.billing import estimate
+from lesco_tariff.billing import estimate as estimate_for_date
+from datetime import date
+
+def estimate(*args):
+    return estimate_for_date(*args, billing_date=date(2026, 11, 1))
 from lesco_tariff.tariff import snapshot, PKT
 
 class BillingTests(unittest.TestCase):
@@ -57,7 +61,7 @@ class BillingTests(unittest.TestCase):
     def test_base_sensor_unchanged(self):
         d = snapshot(datetime(2026,12,5,18,tzinfo=PKT),self.settings())
         self.assertEqual(d["current_rate"],46.85)
-        self.assertEqual(d["estimated_current_rate"],59.0944)
+        self.assertEqual(d["estimated_current_rate"],62.4692)
 
     def test_zero_units(self):
         s = self.settings()
