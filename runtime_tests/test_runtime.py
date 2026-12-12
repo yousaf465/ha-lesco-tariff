@@ -70,6 +70,7 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
         clock.return_value += timedelta(days=days)
     with (
         patch("custom_components.lesco_tariff.utcnow", clock),
+        patch("custom_components.lesco_tariff.fetch_updates", new_callable=AsyncMock, return_value={"links":[],"feed":{"schema":1,"revision":1,"published":"2026-02-12","records":[]}}),
         patch("custom_components.lesco_tariff.async_get_clientsession", return_value=session),
         patch("custom_components.lesco_tariff.async_track_time_interval", side_effect=capture_interval),
         patch.object(persistent_notification, "async_create", wraps=persistent_notification.async_create) as notify,
@@ -83,9 +84,9 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
         assert state(hass, "binary_sensor.lesco_using_stored_tariff") == "on"
         assert float(state(hass, "sensor.lesco_peak_rate")) == 46.85
         assert notify.call_count >= 1
-        # No request before the full fortnight, even after reloading.
+        # No request before the full day, even after reloading.
         assert session.get.call_count == 1
-        advance(13)
+        clock.return_value += timedelta(hours=23)
         await callbacks[-1](clock.return_value)
         assert session.get.call_count == 1
         assert await hass.config_entries.async_unload(entry.entry_id)
@@ -93,7 +94,7 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
         await hass.async_block_till_done()
         assert session.get.call_count == 1
         assert state(hass, "sensor.lesco_tariff_data_source") == "bundled"
-        advance(1)
+        clock.return_value += timedelta(hours=1)
         # Recover using a synthetic, explicitly dated tariff document.
         cm.__aenter__.side_effect = None
         await callbacks[-1](datetime.now(timezone.utc))
@@ -104,7 +105,7 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
         assert dismiss.call_count >= 1
         # Cache survives unloading and reloading with the source offline.
         cm.__aenter__.side_effect = OSError("simulated offline again")
-        advance(14)
+        advance(1)
         await callbacks[-1](datetime.now(timezone.utc))
         await hass.async_block_till_done()
         assert state(hass, "sensor.lesco_tariff_data_source") == "cached"
@@ -117,7 +118,7 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
         assert float(state(hass, "sensor.lesco_peak_rate")) == 48.25
         assert session.get.call_count == 3
         # Unrecognized HTML cannot overwrite the previously saved rate.
-        advance(14)
+        advance(1)
         cm.__aenter__.side_effect = None
         response.content.read.return_value = b"<html>unrecognized data</html>"
         await callbacks[-1](datetime.now(timezone.utc))

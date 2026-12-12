@@ -10,7 +10,7 @@
           "peak_rate": "Manual peak or flat rate (PKR/kWh)",
           "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
           "adjustment": "Additional per-kWh adjustment (PKR)",
-          "auto_update": "Automatically fetch tariffs from LESCO every 14 days"
+          "auto_update": "Automatically check LESCO, NEPRA and reviewed tariff data daily"
         }
       }
     },
@@ -32,7 +32,7 @@
           "peak_rate": "Manual peak or flat rate (PKR/kWh)",
           "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
           "adjustment": "Additional per-kWh adjustment (PKR)",
-          "auto_update": "Automatically fetch tariffs from LESCO every 14 days",
+          "auto_update": "Automatically check LESCO, NEPRA and reviewed tariff data daily",
           "billing_enabled": "Enable tax-inclusive billing estimates",
           "gst_pct": "GST (%)",
           "fc_per_kwh": "FC / debt servicing surcharge (PKR/kWh; -1 = profile estimate)",
@@ -61,7 +61,8 @@
           "retailer_tax_pct": "Retailer tax (%) if applicable",
           "prior_slab_rate": "Previous protected slab rate (PKR/kWh; -1 = bundled rate)",
           "other_taxable_amount": "Other taxable charges or credits (PKR)",
-          "ffca_exempt": "Exempt from notified FFCA (only if confirmed on bill or by applicable order)"
+          "ffca_exempt": "Exempt from notified FFCA (only if confirmed on bill or by applicable order)",
+          "apply_reviewed_charges": "Apply reviewed official charge updates (turn off to keep manual charge settings)"
         }
       }
     },
@@ -190,6 +191,15 @@
       },
       "estimated_ffca_charge": {
         "name": "Estimated FFCA charge"
+      },
+      "reviewed_feed_revision": {
+        "name": "Reviewed tariff data revision"
+      },
+      "nepra_check_status": {
+        "name": "NEPRA check status"
+      },
+      "reviewed_feed_status": {
+        "name": "Reviewed tariff feed status"
       }
     },
     "binary_sensor": {

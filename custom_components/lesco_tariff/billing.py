@@ -6,7 +6,7 @@ from .const import PROFILES
 from .adjustments import fuel_adjustment
 
 DEFAULTS = {
-    "billing_enabled": False, "gst_pct": 18.0, "fc_per_kwh": -1.0,
+    "billing_enabled": False, "apply_reviewed_charges": True, "gst_pct": 18.0, "fc_per_kwh": -1.0,
     "fca_per_kwh": 0.0, "ffca_exempt": False, "qta_per_kwh": 0.0, "duty_pct": 0.0,
     "duty_per_kwh": 0.0, "fixed_per_kw": -1.0, "fixed_per_month": -1.0,
     "demand_basis": "auto", "minimum_bill": -1.0, "phase": "single",
@@ -101,15 +101,25 @@ def tax_mode(profile):
         return "industrial"
     return "none"  # other connection classifications must be confirmed manually
 
-def estimate(settings, high, low, is_peak, billing_date=None):
+def estimate(settings, high, low, is_peak, billing_date=None, rules=None):
     data = dict.fromkeys(ALL_FIELDS)
     v = values(settings)
+    rules = (rules or {}) if v["apply_reviewed_charges"] else {}
+    # Explicit monthly inputs and non-default user overrides remain intact.
+    for key in ("gst_pct","duty_pct","duty_per_kwh","fc_per_kwh","fixed_per_kw",
+                "fixed_per_month","minimum_bill","demand_basis","further_tax_pct","extra_tax_pct","retailer_tax_pct"):
+        if key in rules and v[key] == DEFAULTS[key]:
+            v[key] = rules[key]["value"]
     profile = settings["profile"]
     billing_date = billing_date or datetime.now(ZoneInfo("Asia/Karachi")).date()
     active, ffca_rate = fuel_adjustment(billing_date, v["ffca_exempt"])
+    if "ffca" in rules:
+        active, ffca_rate = True, 0.0 if v["ffca_exempt"] else rules["ffca"]["value"]
     data["ffca_rate"] = ffca_rate
+    if "qta" in rules:
+        v["qta_per_kwh"] = rules["qta"]["value"]
     # The notified FFCA replaces ordinary monthly FCA even when exempt.
-    fca_rate = 0.0 if active else v["fca_per_kwh"]
+    fca_rate = 0.0 if active else rules.get("fca", {}).get("value", v["fca_per_kwh"])
     if not v["billing_enabled"]:
         data["billing_status"] = "disabled"
         return data

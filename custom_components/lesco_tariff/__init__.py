@@ -16,10 +16,11 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN, SOURCE, SCHEDULE_DATE
 from .live import URL, MAX_BYTES, parse, valid_record
 from .tariff import PKT, snapshot
+from .updates import fetch_updates, validate_feed, active_records, NEPRA_URL
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
-REFRESH_INTERVAL = timedelta(days=14)
+REFRESH_INTERVAL = timedelta(days=1)
 REFRESH_META = "_refresh"
 # Keep the clock injectable for runtime tests.
 utcnow = dt_util.utcnow
@@ -68,6 +69,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         error = None
     if enabled and record and not error and meta.get("profile") == profile and meta.get("success"):
         status = "live"
+    feed = cache.get("_verified_feed")
+    try:
+        if feed is not None:
+            feed = validate_feed(feed, today())
+    except (ValueError, TypeError, KeyError):
+        feed = None
+    links = cache.get("_nepra_links")
+    if not isinstance(links, list) or not all(isinstance(x,str) for x in links):
+        links = None
+    update_status = cache.get("_update_status", {})
+    if not isinstance(update_status, dict):
+        update_status = {}
     lock = asyncio.Lock()
     coordinator = DataUpdateCoordinator(hass, _LOGGER, name="LESCO tariff", always_update=False)
     entry.runtime_data = coordinator
@@ -77,21 +90,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         nonlocal record, status, error
         # Negative manual adjustment must not make a new live price invalid.
         live = record if not manual else None
-        data = snapshot(now, settings, live)
+        rules = active_records(feed, profile, now.astimezone(PKT).date()) if enabled else {}
+        data = snapshot(now, settings, live, rules)
         data.update({
             "data_source": status,
             "last_attempt": last_attempt,
             "next_tariff_check": (last_attempt + REFRESH_INTERVAL if last_attempt else utcnow()) if enabled else None,
             "last_success": dt_util.parse_datetime(record["fetched_at"]) if record and record.get("fetched_at") else None,
-            "effective_date": record["effective_date"] if live else SCHEDULE_DATE,
+            "effective_date": data.get("reviewed_base_date") or (record["effective_date"] if live else SCHEDULE_DATE),
             "source_error": error or "None",
             "using_stored": not manual and status in ("cached", "bundled"),
-            "source_url": URL if live else SOURCE,
+            "source_url": data.get("reviewed_base_source") or (URL if live else SOURCE),
+            "reviewed_feed_revision": feed["revision"] if feed else None,
+            "nepra_check_status": update_status.get("nepra", "not checked"),
+            "reviewed_feed_status": update_status.get("feed", "not checked"),
         })
         coordinator.async_set_updated_data(data)
 
     async def refresh(_now=None):
-        nonlocal record, status, error, last_attempt
+        nonlocal record, status, error, last_attempt, feed, links, update_status
         if not enabled or lock.locked():
             return
         async with lock:
@@ -107,6 +124,36 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 await store.async_save(pending)
                 cache.update(pending)
                 session = async_get_clientsession(hass)
+                result = await fetch_updates(session, today(), feed)
+                new_feed = result.get("feed", feed)
+                new_links = result.get("links", links)
+                new_status = {"nepra": result.get("nepra_error", "checked"),
+                              "feed": result.get("feed_error", "checked")}
+                new_cache = {**cache, "_verified_feed":new_feed, "_nepra_links":new_links,
+                             "_update_status":new_status}
+                await store.async_save(new_cache)
+                cache.update(new_cache)
+                previous_revision = feed["revision"] if feed else None
+                if new_feed and previous_revision != new_feed["revision"] and new_feed["records"]:
+                    persistent_notification.async_create(
+                        hass, f"Reviewed tariff data revision {new_feed['revision']} downloaded. "
+                        "Applicable records are applied automatically on their effective dates. "
+                        "Review the official source references in the integration.",
+                        title="LESCO: tariff data updated", notification_id=notification_id+"_feed_update")
+                if links is not None and new_links is not None and set(new_links)-set(links):
+                    added = sorted(set(new_links)-set(links))
+                    persistent_notification.async_create(
+                        hass, "New NEPRA PDF links detected; these require review before "
+                        "unsupported tariff changes are applied.\\n\\n" + "\\n".join(added[:10]),
+                        title="LESCO: NEPRA notifications changed", notification_id=notification_id+"_nepra")
+                feed, links, update_status = new_feed, new_links, new_status
+                if "nepra_error" in result or "feed_error" in result:
+                    persistent_notification.async_create(
+                        hass, f"NEPRA: {new_status['nepra']}; reviewed tariff feed: {new_status['feed']}. "
+                        "Last validated data retained; retry tomorrow.",
+                        title="LESCO: daily source check incomplete", notification_id=notification_id+"_sources")
+                else:
+                    persistent_notification.async_dismiss(hass, notification_id+"_sources")
                 async with session.get(URL, timeout=aiohttp.ClientTimeout(total=25), allow_redirects=False) as response:
                     if response.status != 200:
                         raise ValueError(f"LESCO returned HTTP {response.status}")
@@ -148,7 +195,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 persistent_notification.async_create(
                     hass, f"LESCO tariff update failed: {error}. Using {status} rates "
                     f"(effective {record['effective_date'] if record else SCHEDULE_DATE}). "
-                    "Energy pricing and seasonal peak hours continue. Next retry is due in 14 days.",
+                    "Energy pricing and seasonal peak hours continue. Next retry is due in 24 hours.",
                     title="LESCO: using stored tariff", notification_id=notification_id)
                 _LOGGER.warning("LESCO refresh failed; using %s rates: %s", status, error)
             tick(utcnow())
@@ -165,7 +212,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 hass, f"Using {status} tariff rates. Previous update failed: {error}. "
                 f"Next check due {last_attempt + REFRESH_INTERVAL:%Y-%m-%d %H:%M UTC}.",
                 title="LESCO: using stored tariff", notification_id=notification_id)
-        # Hourly local due-time check; HTTP is gated to one attempt per 14 days.
+        # Hourly local due-time check; HTTP is gated to one attempt per 24 hours.
         entry.async_on_unload(async_track_time_interval(hass, refresh, timedelta(hours=1)))
         entry.async_create_background_task(hass, refresh(), "LESCO startup refresh")
     else:
@@ -185,4 +232,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass, entry):
     persistent_notification.async_dismiss(hass, f"{DOMAIN}_{entry.entry_id}_fallback")
+    for suffix in ("_feed_update", "_nepra", "_sources"):
+        persistent_notification.async_dismiss(hass, f"{DOMAIN}_{entry.entry_id}_fallback"+suffix)
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()

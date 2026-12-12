@@ -8,7 +8,7 @@ from .entity import LescoEntity
 PRICE_KEYS = ("current_rate", "base_rate", "peak_rate", "off_peak_rate", "flat_rate")
 ESTIMATE_KEYS = PRICE_FIELDS + MONEY_FIELDS + ("estimated_average_rate", "billable_kw", "billing_status", "ffca_rate")
 TIME_KEYS = ("peak_start", "peak_end", "next_change", "last_attempt", "last_success", "next_tariff_check")
-KEYS = PRICE_KEYS + TIME_KEYS + ESTIMATE_KEYS + ("period", "active_tariff", "profile", "data_source", "effective_date", "source_error")
+KEYS = PRICE_KEYS + TIME_KEYS + ESTIMATE_KEYS + ("period", "active_tariff", "profile", "data_source", "effective_date", "source_error", "reviewed_feed_revision", "nepra_check_status", "reviewed_feed_status")
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -47,12 +47,13 @@ class LescoSensor(LescoEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         if self.key in ("ffca_rate", "estimated_ffca_charge"):
-            return {"source": FFCA_SOURCE, "notification": FFCA_SRO,
+            return {"source": self.coordinator.data.get("reviewed_rule_sources", {}).get("ffca", FFCA_SOURCE), "notification": FFCA_SRO if "ffca" not in self.coordinator.data.get("reviewed_rule_sources", {}) else "reviewed feed",
                     "billing_start": FFCA_START.isoformat(), "billing_end_exclusive": FFCA_END.isoformat(),
                     "ordinary_fca_replaced": True, "includes_taxes": False}
         if self.key in ESTIMATE_KEYS:
             return {"estimate": True, "includes_taxes": self.key in PRICE_FIELDS + ("estimated_average_rate", "estimated_monthly_bill"),
-                    "monthly_inputs": "manual", "adjustments_source": "notified FFCA during control period; other adjustments manual",
+                    "monthly_inputs": "manual", "adjustments_source": "reviewed dated rules and manual inputs",
+                    "reviewed_sources": self.coordinator.data.get("reviewed_rule_sources", {}),
                     "fixed_and_income_tax_in_unit_price": False if self.key in PRICE_FIELDS else None}
         if self.key not in PRICE_KEYS:
             return None
