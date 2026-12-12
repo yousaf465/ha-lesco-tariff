@@ -93,13 +93,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         rules = active_records(feed, profile, now.astimezone(PKT).date()) if enabled else {}
         data = snapshot(now, settings, live, rules)
         data.update({
-            "data_source": status,
+            "data_source": "reviewed" if data.get("reviewed_base_source") else status,
             "last_attempt": last_attempt,
             "next_tariff_check": (last_attempt + REFRESH_INTERVAL if last_attempt else utcnow()) if enabled else None,
             "last_success": dt_util.parse_datetime(record["fetched_at"]) if record and record.get("fetched_at") else None,
             "effective_date": data.get("reviewed_base_date") or (record["effective_date"] if live else SCHEDULE_DATE),
             "source_error": error or "None",
-            "using_stored": not manual and status in ("cached", "bundled"),
+            "using_stored": not manual and (status in ("cached", "bundled") or bool(data.get("reviewed_base_source") and update_status.get("feed") != "checked")),
             "source_url": data.get("reviewed_base_source") or (URL if live else SOURCE),
             "reviewed_feed_revision": feed["revision"] if feed else None,
             "nepra_check_status": update_status.get("nepra", "not checked"),

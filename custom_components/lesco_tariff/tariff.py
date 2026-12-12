@@ -73,5 +73,6 @@ def snapshot(now: datetime, settings: dict, live: dict | None = None, rules=None
         "reviewed_base_source": reviewed_base["source"] if reviewed_base else None,
         "reviewed_base_date": reviewed_base["start"] if reviewed_base else None,
         "reviewed_rule_sources": {key: row["source"] for key,row in rules.items()},
+        "reviewed_ffca": rules.get("ffca") if settings.get("apply_reviewed_charges", True) else None,
         **estimate(settings, high, low, peak, local.date(), rules),
     }

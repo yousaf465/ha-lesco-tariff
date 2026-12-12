@@ -126,3 +126,33 @@ async def test_live_fallback_recovery_and_reload(hass, enable_custom_integration
         assert state(hass, "sensor.lesco_tariff_data_source") == "cached"
         assert float(state(hass, "sensor.lesco_peak_rate")) == 48.25
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+@pytest.mark.asyncio
+async def test_reviewed_feed_applies_when_lesco_offline(hass, enable_custom_integrations, http):
+    session, _, cm = http
+    cm.__aenter__.side_effect = OSError("LESCO unavailable")
+    entry = MockConfigEntry(domain=DOMAIN, title="LESCO", data={
+        "profile":"a1_tou","auto_update":True,"billing_enabled":True})
+    entry.add_to_hass(hass)
+    feed = {"schema":1,"revision":2,"published":"2026-12-13","records":[
+        {"kind":"base","profiles":["a1_tou"],"start":"2026-12-13","end":None,
+         "value":{"high":50,"low":40},"source":"https://nepra.org.pk/example.pdf","order":"test only"},
+        {"kind":"qta","profiles":["a1_tou"],"start":"2026-12-13","end":"2027-03-01",
+         "value":1.2,"source":"https://nepra.org.pk/example.pdf","order":"test only"}]}
+    with (
+        patch("custom_components.lesco_tariff.utcnow", return_value=datetime(2026,12,13,13,tzinfo=timezone.utc)),
+        patch("custom_components.lesco_tariff.async_get_clientsession", return_value=session),
+        patch("custom_components.lesco_tariff.fetch_updates", new_callable=AsyncMock,
+              return_value={"feed":feed,"links":[]}) as updates,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await eventually(hass, lambda: entry.runtime_data.data["source_error"] != "None")
+        assert float(state(hass,"sensor.lesco_peak_rate")) == 50
+        assert state(hass,"sensor.lesco_tariff_data_source") == "reviewed"
+        assert float(state(hass,"sensor.lesco_estimated_peak_rate_with_taxes")) == round((50+3.23+2.86+1.2)*1.18,4)
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert updates.call_count == 1
+        assert float(state(hass,"sensor.lesco_peak_rate")) == 50
+        assert await hass.config_entries.async_unload(entry.entry_id)

@@ -9,7 +9,6 @@ import math
 from datetime import date, timedelta
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
-import aiohttp
 from .const import PROFILES, SCHEDULE_DATE
 
 NEPRA_URL = "https://nepra.org.pk/tariff/Distribution%20LESCO.php"
@@ -61,6 +60,8 @@ def validate_feed(feed, today, previous=None):
     if type(feed["revision"]) is not int or feed["revision"] < BUNDLED_REVISION:
         raise ValueError("Invalid tariff feed revision")
     published = date.fromisoformat(feed["published"])
+    if feed["published"] != published.isoformat():
+        raise ValueError("Publication date must be ISO YYYY-MM-DD")
     if not date.fromisoformat(SCHEDULE_DATE) <= published <= today:
         raise ValueError("Invalid tariff feed publication date")
     if previous and (feed["revision"] < previous["revision"] or
@@ -81,7 +82,8 @@ def validate_feed(feed, today, previous=None):
             raise ValueError("Unknown tariff kind or profile")
         start = date.fromisoformat(row["start"])
         end = date.fromisoformat(row["end"]) if row["end"] is not None else date.max
-        if (start < date.fromisoformat(SCHEDULE_DATE) or end <= start
+        if (row["start"] != start.isoformat() or (row["end"] is not None and row["end"] != end.isoformat())
+                or start < date.fromisoformat(SCHEDULE_DATE) or end <= start
                 or start > today + timedelta(days=730)
                 or (kind in ADJUSTMENTS and row["end"] is None)):
             raise ValueError("Invalid tariff effective period")
@@ -125,6 +127,7 @@ def notification_links(html):
     return sorted(parser.links)
 
 async def download(session, url, types):
+    import aiohttp
     async with session.get(url, timeout=aiohttp.ClientTimeout(total=25), allow_redirects=False) as response:
         if response.status != 200 or response.content_type not in types:
             raise ValueError(f"HTTP {response.status} or unsupported content type")

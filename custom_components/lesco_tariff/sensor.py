@@ -47,8 +47,9 @@ class LescoSensor(LescoEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         if self.key in ("ffca_rate", "estimated_ffca_charge"):
-            return {"source": self.coordinator.data.get("reviewed_rule_sources", {}).get("ffca", FFCA_SOURCE), "notification": FFCA_SRO if "ffca" not in self.coordinator.data.get("reviewed_rule_sources", {}) else "reviewed feed",
-                    "billing_start": FFCA_START.isoformat(), "billing_end_exclusive": FFCA_END.isoformat(),
+            rule = self.coordinator.data.get("reviewed_ffca") or {}
+            return {"source": rule.get("source", FFCA_SOURCE), "notification": rule.get("order", FFCA_SRO),
+                    "billing_start": rule.get("start", FFCA_START.isoformat()), "billing_end_exclusive": rule.get("end", FFCA_END.isoformat()),
                     "ordinary_fca_replaced": True, "includes_taxes": False}
         if self.key in ESTIMATE_KEYS:
             return {"estimate": True, "includes_taxes": self.key in PRICE_FIELDS + ("estimated_average_rate", "estimated_monthly_bill"),
