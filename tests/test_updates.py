@@ -1,10 +1,14 @@
 """Reviewed data validation, activation and no double charge."""
 import sys, types, unittest, copy
+import asyncio
+import json
+import threading
+from unittest.mock import AsyncMock, patch
 from pathlib import Path
 from datetime import date, datetime
 pkg=sys.modules.setdefault("lesco_tariff",types.ModuleType("lesco_tariff"))
 pkg.__path__=[str(Path(__file__).resolve().parents[1]/"custom_components"/"lesco_tariff")]
-from lesco_tariff.updates import validate_feed, active_records, notification_links
+from lesco_tariff.updates import validate_feed, active_records, notification_links, fetch_updates, decode_feed
 from lesco_tariff.tariff import snapshot, PKT
 
 class Updates(unittest.TestCase):
@@ -35,3 +39,42 @@ class Updates(unittest.TestCase):
     def test_links(self):
         self.assertEqual(notification_links('<a href="/tariff/new.PDF">order</a><a href="https://evil.example/x.pdf">ignore</a>'),["https://nepra.org.pk/tariff/new.PDF"])
         with self.assertRaises(ValueError): notification_links("<html>error</html>")
+
+
+class FetchUpdates(unittest.IsolatedAsyncioTestCase):
+    async def test_parsing_runs_off_event_loop(self):
+        today = date(2026, 12, 13)
+        feed = Updates().feed()
+        event_loop_thread = threading.get_ident()
+        jobs = []
+
+        async def executor(func, *args):
+            def run():
+                self.assertNotEqual(threading.get_ident(), event_loop_thread)
+                return func(*args)
+            jobs.append(func)
+            return await asyncio.to_thread(run)
+
+        hass = types.SimpleNamespace(async_add_executor_job=executor)
+        html = '<a href="/tariff/new.PDF">order</a>'
+        with patch("lesco_tariff.updates.download", new_callable=AsyncMock,
+                   side_effect=[html, json.dumps(feed)]):
+            result = await fetch_updates(hass, object(), today, None)
+        self.assertEqual(jobs, [notification_links, decode_feed])
+        self.assertEqual(result, {"links": ["https://nepra.org.pk/tariff/new.PDF"],
+                                  "feed": feed})
+
+    async def test_source_failures_remain_independent(self):
+        hass = types.SimpleNamespace(async_add_executor_job=asyncio.to_thread)
+        today = date(2026, 12, 13)
+        feed = Updates().feed()
+        with patch("lesco_tariff.updates.download", new_callable=AsyncMock,
+                   side_effect=["<html>error</html>", json.dumps(feed)]):
+            result = await fetch_updates(hass, object(), today, None)
+        self.assertIn("nepra_error", result)
+        self.assertEqual(result["feed"], feed)
+        with patch("lesco_tariff.updates.download", new_callable=AsyncMock,
+                   side_effect=['<a href="/tariff/new.PDF">order</a>', "{"]):
+            result = await fetch_updates(hass, object(), today, None)
+        self.assertIn("feed_error", result)
+        self.assertEqual(result["links"], ["https://nepra.org.pk/tariff/new.PDF"])

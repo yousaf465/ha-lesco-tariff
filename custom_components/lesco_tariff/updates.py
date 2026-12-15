@@ -138,16 +138,21 @@ async def download(session, url, types):
             raise ValueError("Tariff response exceeds size limit")
         return body.decode(response.charset or "utf-8", errors="strict")
 
-async def fetch_updates(session, today, previous):
+def decode_feed(raw, today, previous):
+    """Decode and validate reviewed data together in an executor job."""
+    return validate_feed(json.loads(raw), today, previous)
+
+
+async def fetch_updates(hass, session, today, previous):
     result = {}
     try:
         html = await download(session, NEPRA_URL, ("text/html","application/xhtml+xml"))
-        result["links"] = notification_links(html)
+        result["links"] = await hass.async_add_executor_job(notification_links, html)
     except Exception as exc:
         result["nepra_error"] = str(exc)[:200] or type(exc).__name__
     try:
         raw = await download(session, FEED_URL, ("application/json","text/plain","application/octet-stream"))
-        result["feed"] = validate_feed(json.loads(raw), today, previous)
+        result["feed"] = await hass.async_add_executor_job(decode_feed, raw, today, previous)
     except Exception as exc:
         result["feed_error"] = str(exc)[:200] or type(exc).__name__
     return result

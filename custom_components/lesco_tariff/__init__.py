@@ -72,7 +72,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     feed = cache.get("_verified_feed")
     try:
         if feed is not None:
-            feed = validate_feed(feed, today())
+            feed = await hass.async_add_executor_job(validate_feed, feed, today())
     except (ValueError, TypeError, KeyError):
         feed = None
     links = cache.get("_nepra_links")
@@ -124,7 +124,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 await store.async_save(pending)
                 cache.update(pending)
                 session = async_get_clientsession(hass)
-                result = await fetch_updates(session, today(), feed)
+                result = await fetch_updates(hass, session, today(), feed)
                 new_feed = result.get("feed", feed)
                 new_links = result.get("links", links)
                 new_status = {"nepra": result.get("nepra_error", "checked"),

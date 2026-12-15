@@ -29,7 +29,7 @@ Seasonal schedule (Asia/Karachi, peak start inclusive and end exclusive):
 
 Residential TOU: 46.85 peak / 34.53 off-peak PKR/kWh. 47 profiles include residential, commercial, industrial, bulk, agriculture, temporary, public lighting, industrial residential colonies and custom rates.
 
-Bundled rates serve as the initial fallback. Version 1.1.x attempts live updates. Version 1.1.1 is the first catalog-targeted full release; the live website parser remains experimental. The tested bundled/cached fallback is the supported baseline. Minimum tested Home Assistant version: 2026.11.0. A review reminder turns on 2027-01-01, not a legal expiry. The original base-rate sensors exclude taxes, FCA, QTA and fixed charges. Optional all-profile billing estimates are available from v1.3.0; net metering and exact invoice reconciliation are not supported. Optional manual per-kWh adjustment approximates known variable surcharges.
+Bundled rates serve as the initial fallback. The integration checks for live tariff updates daily and retains validated cached rates when sources are unavailable. HTML and reviewed JSON feed parsing and validation run outside the Home Assistant event loop. The live LESCO website parser remains experimental; bundled and cached rates provide the supported fallback. Minimum tested Home Assistant version: 2026.11.0. A review reminder turns on 2027-01-01, not a legal expiry. The original base-rate sensors exclude taxes, FCA, QTA and fixed charges. Optional all-profile billing estimates are available; net metering and exact invoice reconciliation are not supported. Optional manual per-kWh adjustment approximates known variable surcharges.
 
 ## Automatic updates (experimental)
 
@@ -39,7 +39,7 @@ The last attempt time is saved before making the HTTP request and persists acros
 
 Additional entities: sensor.lesco_tariff_data_source (live/cached/bundled/manual), sensor.lesco_last_tariff_check, sensor.lesco_last_successful_tariff_update, sensor.lesco_tariff_effective_date, sensor.lesco_tariff_update_error, binary_sensor.lesco_using_stored_tariff. Entity IDs may vary. Last successful update is unavailable until the first valid live download.
 
-### Daily NEPRA monitoring and reviewed tariff data (v1.4.0)
+### Daily NEPRA monitoring and reviewed tariff data
 
 Every 24 hours (including failed attempts), the integration checks the official NEPRA LESCO notification index, LESCO tariff HTML and the repository-maintained data/tariff_updates.json feed. New PDF links on the NEPRA index generate a review notification after the initial baseline; the integration does not interpret arbitrary PDF legal tables or scan documents for amounts. Link monitoring cannot detect a changed PDF at the same URL. Sources may be inaccessible. A source failure preserves the last validated data and reports a diagnostic/notification; other sources are checked independently. Automatic update must be enabled; manual base-rate overrides disable remote updates.
 
@@ -47,7 +47,7 @@ The reviewed feed is data-only, HTTPS from this repository, not an official gove
 
 Diagnostics: Reviewed tariff data revision, NEPRA check status, Reviewed tariff feed status; source links appear in estimated sensor attributes. Feed revision 2 includes NEPRA [SRO 2356(I)/2026, 9 December 2026](https://nepra.org.pk/tariff/Tariff/Notifications/2026/12%20Dec/SRO%202356%28I%29-2026%20Dated%2009-12-2026.pdf): QTA PKR 1.1948/kWh for December 2026–February 2027, zero for lifeline and prepaid profiles. For incremental-package units enter only eligible units in QTA units; for marginal pricing of exempt incremental units or court-ordered exemptions disable reviewed charges and configure applicable manual rates. Bills issued before notification may recover the charge in a subsequent month; reconcile manually. No new rate has been inferred from inaccessible pages.
 
-## All-consumer tax and bill estimates (v1.3.0)
+## All-consumer tax and bill estimates
 
 Settings → Devices & services → LESCO → Configure → Enable tax-inclusive billing estimates. All existing tariff profiles, prepaid general services and seasonal industrial variants are supported. For special contracts/railway/wheeling or a negotiated tariff use custom flat/TOU with manual fixed charges and tax classification. These are estimates, not exact invoices.
 
@@ -61,9 +61,9 @@ Use estimated current rate with taxes for the Energy Dashboard. It excludes mont
 
 References: [uniform tariff guide](https://iesco.com.pk/tariff-guide), [NEPRA LESCO notifications](https://nepra.org.pk/tariff/Distribution%20LESCO.php), [FBR withholding rate cards](https://www.fbr.gov.pk/withholding-tax-rate-card/174298/174301), [Power Division billing information](https://power.gov.pk/Detail/YThmNWQ5OGQtZGY5NC00NDk0LTgzN2MtZThhZTEzMTY5NTg2).
 
-## Notified forward-looking fuel adjustment (v1.3.2)
+## Notified forward-looking fuel adjustment
 
-[NEPRA S.R.O. 2353(I)/2026, 8 December 2026, paragraph 33](https://nepra.org.pk/tariff/Tariff/Notifications/2026/12%20Dec/SRO2353%28I%292026%20FFCA%20XWDISCOs%20Oct-2026%20to%20Dec-2026%20Dated%2008-12-2026.PDF) sets FFCA to PKR 2.86/kWh on units billed in December 2026, January 2027 and February 2027. The current Asia/Karachi calendar month is used as a proxy for the billing month. From 1 March 2027 this bundled adjustment expires; subsequent control periods require a new verified notification. The ordinary configured FCA rate and its historical applicable units are ignored during this period, preventing double recovery. After expiry, ordinary manual FCA settings resume; verify them against the latest order. FFCA uses current billed units, independently of historical FCA units. The notice does not enumerate category exemptions; check special contracts, protected/lifeline, prepaid consumers and court orders against the actual bill, and select the FFCA exemption option if applicable. This setting defaults to not exempt. The original base-rate sensors remain unchanged; enable billing estimates and use the estimated current rate with taxes to include FFCA. New sensors: Notified FFCA rate and Estimated FFCA charge. QTA is now available through reviewed feed revision 2 under SRO 2356(I)/2026. Daily web refresh from v1.4.0.
+[NEPRA S.R.O. 2353(I)/2026, 8 December 2026, paragraph 33](https://nepra.org.pk/tariff/Tariff/Notifications/2026/12%20Dec/SRO2353%28I%292026%20FFCA%20XWDISCOs%20Oct-2026%20to%20Dec-2026%20Dated%2008-12-2026.PDF) sets FFCA to PKR 2.86/kWh on units billed in December 2026, January 2027 and February 2027. The current Asia/Karachi calendar month is used as a proxy for the billing month. From 1 March 2027 this bundled adjustment expires; subsequent control periods require a new verified notification. The ordinary configured FCA rate and its historical applicable units are ignored during this period, preventing double recovery. After expiry, ordinary manual FCA settings resume; verify them against the latest order. FFCA uses current billed units, independently of historical FCA units. The notice does not enumerate category exemptions; check special contracts, protected/lifeline, prepaid consumers and court orders against the actual bill, and select the FFCA exemption option if applicable. This setting defaults to not exempt. The original base-rate sensors remain unchanged; enable billing estimates and use the estimated current rate with taxes to include FFCA. New sensors: Notified FFCA rate and Estimated FFCA charge. QTA is now available through reviewed feed revision 2 under SRO 2356(I)/2026. Daily web refresh is supported.
 
 ## Entities
 
@@ -95,6 +95,6 @@ Use binary_sensor.lesco_peak_hours as a state trigger for nonessential loads. Do
 
 ## Development
 
-Run `python -m unittest discover -s tests -v` and `python -m compileall -q custom_components`. Home Assistant runtime testing and catalog approval are still required.
+Run `python -m unittest discover -s tests -v` and `python -m compileall -q custom_components`. The Validate workflow also runs hassfest, HACS validation and Home Assistant runtime tests using controlled HTTP responses.
 
 License: Apache-2.0.
