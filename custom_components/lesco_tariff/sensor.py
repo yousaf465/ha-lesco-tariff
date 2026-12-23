@@ -4,7 +4,12 @@ from .const import SCHEDULE_DATE
 from .billing import PRICE_FIELDS, MONEY_FIELDS
 from .adjustments import FFCA_SOURCE, FFCA_SRO, FFCA_START, FFCA_END
 from .entity import LescoEntity
+from .load_schedule import Schedule
+from .schedule_parse import selections
 
+from datetime import timedelta
+
+SCAN_INTERVAL = timedelta(hours=1)
 PRICE_KEYS = ("current_rate", "base_rate", "peak_rate", "off_peak_rate", "flat_rate")
 ESTIMATE_KEYS = PRICE_FIELDS + MONEY_FIELDS + ("estimated_average_rate", "billable_kw", "billing_status", "ffca_rate")
 TIME_KEYS = ("peak_start", "peak_end", "next_change", "last_attempt", "last_success", "next_tariff_check")
@@ -12,7 +17,12 @@ KEYS = PRICE_KEYS + TIME_KEYS + ESTIMATE_KEYS + ("period", "active_tariff", "pro
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([LescoSensor(entry, key) for key in KEYS])
+
+    settings = {**entry.data, **entry.options}
+    entities = [LescoSensor(entry, key) for key in KEYS]
+    entities.extend(Schedule(entry, area, feeder)
+                    for area, feeder in selections(settings.get("schedule_areas", [])))
+    async_add_entities(entities)
 
 
 class LescoSensor(LescoEntity, SensorEntity):

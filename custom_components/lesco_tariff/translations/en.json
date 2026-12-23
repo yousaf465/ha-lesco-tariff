@@ -3,19 +3,21 @@
     "step": {
       "user": {
         "title": "LESCO tariff settings",
-        "description": "Choose the category on your electricity bill. For non-TOU residential customers choose the billed slab manually. Manual rates are ignored unless override is enabled or a custom profile is selected. Adjustment is added to the current base rate.",
+        "description": "Choose the category on your electricity bill. For non-TOU residential customers choose the billed slab manually. Manual rates are ignored unless override is enabled or a custom profile is selected. Adjustment is added to the current base rate. Choose multiple areas or type any locality or block and press Enter. Use Johar Town | 30305 to narrow by feeder, or | 30305 for a feeder alone. Clear all to disable hourly checks.",
         "data": {
           "profile": "Tariff category / billing slab",
           "override_rates": "Override published base rates manually",
           "peak_rate": "Manual peak or flat rate (PKR/kWh)",
           "off_peak_rate": "Manual off-peak rate (PKR/kWh)",
           "adjustment": "Additional per-kWh adjustment (PKR)",
-          "auto_update": "Automatically check LESCO, NEPRA and reviewed tariff data daily"
+          "auto_update": "Automatically check LESCO, NEPRA and reviewed tariff data daily",
+          "schedule_areas": "Lahore load shedding · select areas or type Area | Feeder"
         }
       }
     },
     "error": {
-      "invalid_rate": "Rates must be finite and the adjusted rate must not be negative."
+      "invalid_rate": "Rates must be finite and the adjusted rate must not be negative.",
+      "invalid_area": "Enter a locality, feeder or both, separated by a single |."
     },
     "abort": {
       "already_configured": "LESCO is already configured."
@@ -25,7 +27,7 @@
     "step": {
       "init": {
         "title": "LESCO tariff settings",
-        "description": "Choose the category printed on your bill. Enable billing estimates for any profile. -1 uses category defaults for fixed charges and FC, or current units for FCA/QTA. For flat tariffs enter total units in off-peak or peak field. Set FCA/QTA and applicable tax exemptions from your bill; do not duplicate adjustments. Verify demand basis for agriculture, temporary and special contracts. Official FFCA of PKR 2.86/kWh applies December 2026–February 2027 in place of ordinary FCA. Verify any exemptions. The billing estimate assumes the current Pakistan calendar month is the billing month.",
+        "description": "Choose the category printed on your bill. Enable billing estimates for any profile. -1 uses category defaults for fixed charges and FC, or current units for FCA/QTA. For flat tariffs enter total units in off-peak or peak field. Set FCA/QTA and applicable tax exemptions from your bill; do not duplicate adjustments. Verify demand basis for agriculture, temporary and special contracts. Official FFCA of PKR 2.86/kWh applies December 2026–February 2027 in place of ordinary FCA. Verify any exemptions. The billing estimate assumes the current Pakistan calendar month is the billing month. Choose multiple areas or type any locality or block and press Enter. Use Johar Town | 30305 to narrow by feeder, or | 30305 for a feeder alone. Clear all to disable hourly checks.",
         "data": {
           "profile": "Tariff category / billing slab",
           "override_rates": "Override published base rates manually",
@@ -62,12 +64,14 @@
           "prior_slab_rate": "Previous protected slab rate (PKR/kWh; -1 = bundled rate)",
           "other_taxable_amount": "Other taxable charges or credits (PKR)",
           "ffca_exempt": "Exempt from notified FFCA (only if confirmed on bill or by applicable order)",
-          "apply_reviewed_charges": "Apply reviewed official charge updates (turn off to keep manual charge settings)"
+          "apply_reviewed_charges": "Apply reviewed official charge updates (turn off to keep manual charge settings)",
+          "schedule_areas": "Lahore load shedding · select areas or type Area | Feeder"
         }
       }
     },
     "error": {
-      "invalid_rate": "Rates must be finite and the adjusted rate must not be negative."
+      "invalid_rate": "Rates must be finite and the adjusted rate must not be negative.",
+      "invalid_area": "Enter a locality, feeder or both, separated by a single |."
     }
   },
   "entity": {

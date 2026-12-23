@@ -8,6 +8,9 @@ from .const import DOMAIN, PROFILES
 from .billing import DEFAULTS, validate_settings
 
 
+from .schedule_parse import AREAS, selections
+
+
 def schema(settings, billing=False):
     fields = {
         vol.Required("profile", default=settings.get("profile", "a1_tou")): selector.SelectSelector(
@@ -18,6 +21,9 @@ def schema(settings, billing=False):
         vol.Required("off_peak_rate", default=settings.get("off_peak_rate", 34.53)): vol.All(vol.Coerce(float), vol.Range(min=0, max=10000)),
         vol.Required("adjustment", default=settings.get("adjustment", 0.0)): vol.All(vol.Coerce(float), vol.Range(min=-1000, max=10000)),
     }
+    fields[vol.Optional("schedule_areas", default=settings.get("schedule_areas", []))] = selector.SelectSelector(
+        selector.SelectSelectorConfig(options=sorted(AREAS), multiple=True, custom_value=True,
+                                      mode=selector.SelectSelectorMode.DROPDOWN))
     if billing:
         for key, default in DEFAULTS.items():
             marker = vol.Optional(key, default=settings.get(key, default))
@@ -34,6 +40,10 @@ def schema(settings, billing=False):
 
 
 def validate(data):
+    try:
+        selections(data.get("schedule_areas", []))
+    except ValueError:
+        return {"base": "invalid_area"}
     if not validate_settings(data) or (-1 < data.get("fca_kwh", -1) < 0):
         return {"base": "invalid_rate"}
     if not all(math.isfinite(data[k]) for k in ("peak_rate", "off_peak_rate", "adjustment")):

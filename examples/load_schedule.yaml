@@ -1,0 +1,24 @@
+type: markdown
+title: LESCO load management
+content: |
+  {% for s in states.sensor if s.attributes.source_page is defined and 'lesco.gov.pk/LoadSheddingShutdownSchedule' in s.attributes.source_page %}
+  **{{ s.attributes.area }} {{ s.attributes.feeder }}** · {{ s.state }}
+
+  {% for item in s.attributes.matches %}
+  - {{ item.schedule }} — {{ item.row }} {% if item.page %}(p. {{ item.page }}){% endif %}
+  {% if item.source.startswith('https://') %}
+    [Open document]({{ item.source }})
+  {% else %}
+    Local PDF
+  {% endif %}
+  {% endfor %}
+  [LESCO]({{ s.attributes.source_page }}) · Checked {{ as_timestamp(s.attributes.checked) | timestamp_custom('%d %b %H:%M') }}
+
+  {% for issue in s.attributes.issues %}
+  {{ issue }}
+  {% endfor %}
+  {% else %}
+  Waiting for a configured LESCO schedule sensor.
+  {% endfor %}
+
+  Verify the feeder and effective date before relying on timings.

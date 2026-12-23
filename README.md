@@ -98,3 +98,12 @@ Use binary_sensor.lesco_peak_hours as a state trigger for nonessential loads. Do
 Run `python -m unittest discover -s tests -v` and `python -m compileall -q custom_components`. The Validate workflow also runs hassfest, HACS validation and Home Assistant runtime tests using controlled HTTP responses.
 
 License: Apache-2.0.
+
+
+## Lahore load shedding (optional, experimental)
+
+Open Settings → Devices & services → LESCO Electricity Tariff → Configure. Select one or more Lahore areas or enter any block or subdivision and press Enter. Suggestions are examples. Use the spelling on the official schedule. Enter `Area | Feeder` to require both terms on one row or `| Feeder` to search by name or code alone. Clear all selections to disable. No bill number is needed. Searches run locally.
+
+Each selection creates a schedule sensor. Paste [the example](examples/load_schedule.yaml) into a Manual dashboard card. The sensors share an hourly lookup of the [LESCO schedule page](https://www.lesco.gov.pk/LoadSheddingShutdownSchedule), with alternate host and homepage fallback and up to six linked LESCO pages or documents. This operates independently of the daily tariff check. A text PDF at `/config/lesco_schedule.pdf` adds separately labeled manual results. Remove outdated copies.
+
+Check the feeder and effective date in the original document. The sensor lists up to 15 candidate rows. The check time records retrieval only. NIL refers only to its row. Missing results do not imply uninterrupted supply. Areas can span multiple feeders. There is no verified street-to-feeder directory. The parser recognizes 24-hour ranges and NIL on single lines in text PDFs or HTML tables. Scans, dynamic portals, spreadsheets and other formats may fail. Live website access was unavailable during development. Keep a physical outage signal such as UPS mains status for critical automations.
