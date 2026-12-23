@@ -156,3 +156,22 @@ async def test_reviewed_feed_applies_when_lesco_offline(hass, enable_custom_inte
         assert updates.call_count == 1
         assert float(state(hass,"sensor.lesco_peak_rate")) == 50
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.asyncio
+async def test_lahore_schedule(hass, enable_custom_integrations):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    page = "https://www.lesco.gov.pk/LoadSheddingShutdownSchedule"
+    table = b"<tr><td>Cantt 0800-0900</td></tr><tr><td>Walton 12345 NIL</td></tr>"
+    with patch("custom_components.lesco_tariff.load_schedule.fetch", new=AsyncMock(return_value=(table, page))) as fetch:
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {
+            "profile":"a1_tou", "auto_update":False, "override_rates":False,
+            "peak_rate":55.0, "off_peak_rate":40.0, "adjustment":0.0,
+            "schedule_areas":["Cantt", "Walton | 12345"],
+        })
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        def states():
+            return {s.state for s in hass.states.async_all("sensor") if "source_page" in s.attributes}
+        await eventually(hass, lambda: states() == {"Candidate 08:00–09:00", "Candidate NIL"})
+        fetch.assert_awaited_once()
+        assert await hass.config_entries.async_unload(result["result"].entry_id)
